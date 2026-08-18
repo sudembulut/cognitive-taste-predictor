@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import shutil
 import tarfile
 from pathlib import Path
 
@@ -64,7 +65,7 @@ def download_file(url: str, dest: Path, sha256: str | None = None) -> Path:
                 f"checksum mismatch for {url}: "
                 f"expected {sha256}, got {digest.hexdigest()}"
             )
-    except Exception:
+    except BaseException:
         part.unlink(missing_ok=True)
         raise
 
@@ -99,26 +100,39 @@ def download_chemsense(raw_dir: Path = RAW_DIR) -> Path:
 
     The repository tarball is fetched once and only the wine directory is extracted;
     pulling 68 files individually would mean 68 requests for the same result.
+
+    Extraction is staged into a sibling ``.part`` directory and only renamed to the
+    final `target` name once every member has been written without error, so an
+    interrupted run never leaves a partial extraction that looks complete.
     """
     target = raw_dir / "chemsense_red_wines"
-    if target.exists() and any(target.glob("*.txt")):
+    if target.exists():
         return target
 
-    target.mkdir(parents=True, exist_ok=True)
-    response = requests.get(CHEMSENSE_TARBALL, timeout=180)
-    response.raise_for_status()
+    staging = target.with_name(target.name + ".part")
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
 
-    with tarfile.open(fileobj=io.BytesIO(response.content), mode="r:gz") as archive:
-        for member in archive.getmembers():
-            if not member.isfile() or CHEMSENSE_MEMBER_DIR not in member.name:
-                continue
-            if not member.name.endswith(".txt"):
-                continue
-            extracted = archive.extractfile(member)
-            if extracted is None:
-                continue
-            (target / Path(member.name).name).write_bytes(extracted.read())
+    try:
+        response = requests.get(CHEMSENSE_TARBALL, timeout=180)
+        response.raise_for_status()
 
+        with tarfile.open(fileobj=io.BytesIO(response.content), mode="r:gz") as archive:
+            for member in archive.getmembers():
+                if not member.isfile() or CHEMSENSE_MEMBER_DIR not in member.name:
+                    continue
+                if not member.name.endswith(".txt"):
+                    continue
+                extracted = archive.extractfile(member)
+                if extracted is None:
+                    continue
+                (staging / Path(member.name).name).write_bytes(extracted.read())
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+    staging.rename(target)
     return target
 
 
