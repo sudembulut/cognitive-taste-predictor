@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from ctp import splits
-from ctp.config import SEED
+from ctp.config import PROCESSED_DIR, SEED, SPLITS_DIR
 
 
 @pytest.fixture
@@ -127,3 +127,36 @@ def test_split_frame_returns_only_the_requested_fold(frame):
 
     assert set(subset["id"]) == set(split["test"])
     assert len(subset) == len(split["test"])
+
+
+@pytest.mark.skipif(
+    not (PROCESSED_DIR / "tastants.parquet").exists(),
+    reason=(
+        "data/processed/tastants.parquet is gitignored and not present in this "
+        "checkout. Regenerate it with `make clean-data` to run this test."
+    ),
+)
+@pytest.mark.parametrize("split_name", ["random", "scaffold"])
+def test_committed_split_canonical_smiles_are_pairwise_disjoint(split_name):
+    """Leakage regression test (spec-mandated).
+
+    id-disjointness alone does not prove there is no leakage: two different ids
+    could still carry the same canonical SMILES if a future change to the data
+    pipeline moved deduplication after splitting. This test reads the real,
+    committed split files and the real processed table and checks the thing that
+    actually matters - that no canonical SMILES string appears in more than one
+    fold - so that invariant is pinned rather than merely implied by pipeline
+    ordering.
+    """
+    tastants = pd.read_parquet(PROCESSED_DIR / "tastants.parquet")
+    smiles_of = dict(zip(tastants["id"].astype(str), tastants["smiles_canonical"]))
+
+    split = splits.load_split(SPLITS_DIR / f"{split_name}.json")
+    smiles_by_fold = {
+        fold: {smiles_of[molecule_id] for molecule_id in split[fold] if molecule_id in smiles_of}
+        for fold in ("train", "val", "test")
+    }
+
+    assert smiles_by_fold["train"] & smiles_by_fold["val"] == set()
+    assert smiles_by_fold["train"] & smiles_by_fold["test"] == set()
+    assert smiles_by_fold["val"] & smiles_by_fold["test"] == set()

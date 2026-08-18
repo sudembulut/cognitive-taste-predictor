@@ -143,7 +143,7 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, CleaningReport]:
 
     report.n_output = len(out)
     report.class_counts = {
-        str(k): int(v) for k, v in out["taste"].value_counts().items() if v > 0
+        str(k): int(v) for k, v in out["taste"].value_counts().items()
     }
     return out, report
 

@@ -1,5 +1,4 @@
 import pandas as pd
-import pytest
 
 from ctp.data import chemtastes
 

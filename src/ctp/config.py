@@ -5,7 +5,6 @@ Every module imports its paths and its seed from here. Nothing else defines them
 
 from __future__ import annotations
 
-import os
 import random
 from pathlib import Path
 
@@ -55,7 +54,6 @@ def set_seed(seed: int = SEED) -> None:
     """Seed every source of randomness this project uses."""
     random.seed(seed)
     np.random.seed(seed)
-    os.environ["PYTHONHASHSEED"] = str(seed)
 
 
 def ensure_dirs() -> None:

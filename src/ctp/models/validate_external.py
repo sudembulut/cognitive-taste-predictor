@@ -15,7 +15,7 @@ from ctp.config import PROCESSED_DIR, SEED, SPLITS_DIR, TASTE_CLASSES, set_seed
 from ctp.data import bittersweet
 from ctp.evaluation.metrics import classification_metrics, save_metrics
 from ctp.features.fingerprints import featurize
-from ctp.models.classic import build_pipeline, decode_labels, encode_labels, load_features
+from ctp.models.classic import build_pipeline, encode_labels, load_features
 from ctp.splits import load_split
 
 MIN_USABLE = 100

@@ -88,3 +88,14 @@ generalization effect and a class-prior effect, and the two are not separated by
 the aggregate number alone. When interpreting a random-vs-scaffold gap, check the
 per-class support and per-class scores in the table above rather than attributing
 the whole gap to scaffold novelty.
+
+### Caveat: the `val` fold is currently unused
+
+Both splits carry a `val` fold (344 molecules under `random.json`, 343 under
+`scaffold.json`), and it exists because the project spec calls for hyperparameter
+tuning on validation data. Plan 1's classical models do not do this: every
+hyperparameter in `src/ctp/models/classic.py` is hardcoded, no tuning loop reads
+`val` anywhere in that plan, and `notebooks/03_classic_ml_and_shap.ipynb` says so
+explicitly. The `val` fold is generated and reported here but not consumed by any
+Plan 1 model - it is reserved for Plan 2's GNN, which will use it for early
+stopping.
