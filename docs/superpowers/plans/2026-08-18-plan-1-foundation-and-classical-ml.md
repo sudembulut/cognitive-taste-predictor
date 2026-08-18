@@ -65,6 +65,7 @@
 - Produces:
   - `ctp.config.SEED: int = 42`
   - `ctp.config.PROJECT_ROOT, RAW_DIR, PROCESSED_DIR, SPLITS_DIR, MODELS_DIR, RESULTS_DIR: pathlib.Path`
+  - `ctp.config.FEATURES_DIR: pathlib.Path` = `PROCESSED_DIR / "features"`
   - `ctp.config.CLASS_TASTE_MAP: dict[str, str]`
   - `ctp.config.TASTE_CLASSES: list[str]`
   - `ctp.config.set_seed(seed: int = SEED) -> None`
@@ -151,7 +152,7 @@ __pycache__/
 
 data/raw/
 data/processed/
-models/
+models/*
 !models/.gitkeep
 
 .DS_Store
@@ -225,6 +226,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
 SPLITS_DIR = DATA_DIR / "splits"
+FEATURES_DIR = PROCESSED_DIR / "features"
 MODELS_DIR = PROJECT_ROOT / "models"
 RESULTS_DIR = PROJECT_ROOT / "results"
 
@@ -267,7 +269,7 @@ def set_seed(seed: int = SEED) -> None:
 
 def ensure_dirs() -> None:
     """Create the data and output directories if they do not exist."""
-    for directory in (RAW_DIR, PROCESSED_DIR, SPLITS_DIR, MODELS_DIR, RESULTS_DIR):
+    for directory in (RAW_DIR, PROCESSED_DIR, SPLITS_DIR, FEATURES_DIR, MODELS_DIR, RESULTS_DIR):
         directory.mkdir(parents=True, exist_ok=True)
 ```
 
@@ -1519,14 +1521,12 @@ import pandas as pd
 from rdkit import Chem, RDLogger
 from rdkit.Chem import MACCSkeys, rdFingerprintGenerator
 
-from ctp.config import PROCESSED_DIR
+from ctp.config import FEATURES_DIR, PROCESSED_DIR
 
 RDLogger.DisableLog("rdApp.*")
 
 MORGAN_BITS = 1024
 MORGAN_RADIUS = 2
-
-FEATURES_DIR = PROCESSED_DIR / "features"
 
 
 def _mol_or_raise(smiles: str):
@@ -1659,8 +1659,7 @@ import pandas as pd
 from mordred import Calculator, descriptors as mordred_descriptors
 from rdkit import Chem, RDLogger
 
-from ctp.config import PROCESSED_DIR
-from ctp.features.fingerprints import FEATURES_DIR
+from ctp.config import FEATURES_DIR, PROCESSED_DIR
 
 RDLogger.DisableLog("rdApp.*")
 
@@ -2128,9 +2127,10 @@ makes the mistake structurally impossible.
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from collections.abc import Sequence
 
 import numpy as np
+import pandas as pd
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline
 from sklearn.ensemble import RandomForestClassifier
@@ -2139,7 +2139,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
-from ctp.config import PROCESSED_DIR, SEED
+from ctp.config import FEATURES_DIR, SEED, TASTE_CLASSES
 
 MODELS = ("logreg", "rf", "xgb")
 FEATURE_KINDS = ("morgan", "maccs", "mordred")
@@ -2147,8 +2147,6 @@ RESAMPLING = ("class_weight", "smote", "none")
 
 # Bit vectors are complete and already on a 0/1 scale; descriptors are neither.
 DENSE_NUMERIC_FEATURES = {"mordred"}
-
-FEATURES_DIR = PROCESSED_DIR / "features"
 
 FEATURE_FILES = {
     "morgan": FEATURES_DIR / "morgan_1024.npy",
@@ -2224,8 +2222,6 @@ def load_features(kind: str) -> tuple[np.ndarray, list[str]]:
     if path.suffix == ".npy":
         matrix = np.load(path)
     else:
-        import pandas as pd
-
         matrix = pd.read_parquet(path).to_numpy(dtype=float)
 
     ids = json.loads((FEATURES_DIR / "feature_index.json").read_text())
@@ -2401,15 +2397,8 @@ def decode_labels(codes: Sequence[int]) -> np.ndarray:
     return np.array([TASTE_CLASSES[int(code)] for code in codes])
 ```
 
-This requires adding to `classic.py`'s imports:
-
-```python
-from collections.abc import Sequence
-
-from ctp.config import PROCESSED_DIR, SEED, TASTE_CLASSES
-```
-
-and to `train_classic.py`'s imports:
+These use `Sequence`, `TASTE_CLASSES`, and `np`, all of which `classic.py` already
+imports. Add to `train_classic.py`'s imports:
 
 ```python
 from ctp.models.classic import (
