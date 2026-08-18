@@ -2455,6 +2455,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
+from ctp import splits
 from ctp.config import PROCESSED_DIR, RESULTS_DIR, SPLITS_DIR, TASTE_CLASSES
 
 rows = []
@@ -2484,10 +2485,56 @@ pivot["gap"] = (pivot["random"] - pivot["scaffold"]).round(3)
 pivot.sort_values("gap", ascending=False).round(3)
 ```
 
-Add a markdown cell interpreting the gap: it is the portion of the random-split
-score that comes from having trained on close analogues of the test molecules, and
-the scaffold number is the better estimate of performance on a genuinely new
-scaffold.
+**The gap needs a confound stated before it is interpreted.** The scaffold split is
+not class-stratified — it groups by skeleton, and class prevalence follows wherever
+the skeletons fall. Measured on the committed splits, the scaffold test set carries
+noticeably more `bitter` and noticeably less `tasteless` than the random test set
+does. So part of any random-versus-scaffold difference is a change in class priors,
+not a change in scaffold novelty. Show it rather than assert it:
+
+```python
+tastants = pd.read_parquet(PROCESSED_DIR / "tastants.parquet")
+
+prevalence = {}
+for split_name in ("random", "scaffold"):
+    split = splits.load_split(SPLITS_DIR / f"{split_name}.json")
+    test_fold = splits.split_frame(tastants, split, "test")
+    prevalence[split_name] = test_fold["taste"].value_counts(normalize=True)
+
+prevalence["overall"] = tastants["taste"].value_counts(normalize=True)
+(pd.DataFrame(prevalence)[["overall", "random", "scaffold"]] * 100).round(1)
+```
+
+Then compare the two splits on a metric that is not moved by class priors — per-class
+F1 on a class whose support is large enough to read, alongside the macro number:
+
+```python
+rows = []
+for split_name in ("random", "scaffold"):
+    runs = json.loads((RESULTS_DIR / f"classic_{split_name}.json").read_text())
+    for key, result in runs.items():
+        rows.append({
+            "split": split_name,
+            "run": key,
+            "macro_f1": result["macro_f1"],
+            "bitter_f1": result["per_class_f1"]["bitter"],
+            "sweet_f1": result["per_class_f1"]["sweet"],
+            "bitter_support": result["per_class_support"]["bitter"],
+            "sweet_support": result["per_class_support"]["sweet"],
+        })
+pd.DataFrame(rows).pivot_table(
+    index="run", columns="split", values=["macro_f1", "bitter_f1", "sweet_f1"]
+).round(3)
+```
+
+Add a markdown cell interpreting the gap with that confound named. The honest reading:
+the scaffold score is the better estimate of performance on a genuinely new skeleton,
+and the gap is an upper bound on the analogue effect rather than a clean measurement
+of it, because class priors shifted too. If `bitter_f1` and `sweet_f1` fall by a
+similar margin to macro-F1, the analogue effect is doing most of the work and the
+conclusion holds; if only macro-F1 moves while the well-supported per-class scores
+hold steady, the gap is mostly the minority classes being re-weighted and should be
+reported that way. Write whichever of those the numbers actually show.
 
 - [ ] **Step 3: Show why accuracy would have misled**
 
@@ -3074,7 +3121,9 @@ git commit -m "feat: overlap-aware external validation against BitterSweet"
 - [ ] Notebooks 01, 02, and 03 each run clean from a restarted kernel
 - [ ] README results table is generated from the JSON, not typed by hand
 - [ ] The cleaning report accounts for all 2947 input rows
-- [ ] Scaffold-split scores are reported alongside random-split scores, with the gap stated
+- [ ] Scaffold-split scores are reported alongside random-split scores, with the gap
+      stated AND its class-prior confound named — the scaffold split is not
+      class-stratified, so the gap is an upper bound on the analogue effect
 - [ ] The SMOTE-versus-class-weight comparison is reported, whichever way it comes out
 - [ ] The BitterSweet overlap count is reported, and no external-validation claim is made on overlapping molecules
 - [ ] SHAP (descriptors) and decoded Morgan bits are both interpreted, and agreement or disagreement between them is stated
