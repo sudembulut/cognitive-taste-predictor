@@ -81,6 +81,25 @@ def scaffold_split(
     seven here. Treating them as a single scaffold group would dump 14% of the data
     into one fold. Since "generalise to an unseen scaffold" is undefined for a
     molecule that has none, they are distributed at random instead.
+
+    Unlike `random_split`, this split is NOT class-stratified: scaffold groups are
+    assigned to folds by size, with no regard for which taste labels ride along
+    with them. Because scaffold families are not evenly distributed across tastes
+    (large, easily-scaffolded families tend to skew bitter; small or acyclic
+    families skew toward the rarer classes), the resulting val and test folds have
+    a class prior that measurably differs from both the overall dataset and from
+    `random_split`'s folds - see `data/splits/README.md` for the exact per-class
+    numbers. This matters because the project's main use of the two splits is to
+    read the gap between a model's random-split score and its scaffold-split score
+    as a measure of "how much of the random-split score came from training on close
+    analogues." That reading is only valid if the two splits differ solely in
+    scaffold overlap. Since they also differ in class prevalence, part of any
+    observed gap in an aggregate metric (accuracy, macro-F1, etc.) is a class-prior
+    effect rather than a novelty effect - most visibly, `tasteless` prevalence in
+    the scaffold folds drops to roughly half of its overall share, while `bitter`
+    prevalence rises several points. Anyone interpreting a random-vs-scaffold gap
+    should look at the per-class support and per-class scores alongside the
+    aggregate number, not attribute the whole gap to scaffold novelty.
     """
     rng = random.Random(seed)
 

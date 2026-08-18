@@ -72,6 +72,36 @@ def test_scaffold_split_never_puts_one_scaffold_in_two_folds(frame):
         assert len(folds) == 1, f"scaffold {scaffold} leaked across {folds}"
 
 
+def test_scaffold_split_deviates_from_overall_class_distribution_more_than_random_split(
+    frame,
+):
+    """Pins the class-prior caveat documented in `scaffold_split`'s docstring and
+    `data/splits/README.md` to a checked fact: because `scaffold_split` groups
+    molecules by scaffold with no regard for taste label, its val/test folds drift
+    further from the overall class distribution than `random_split`'s stratified
+    folds do. The assertion is qualitative (one split deviates more than the
+    other), not a pin on exact percentages, so it survives incidental changes to
+    the fixture or the fold sizes. If this ever fails, `scaffold_split` has
+    become (accidentally or intentionally) stratified, and the docs describing
+    the class-prior skew need to be revisited.
+    """
+    overall = frame["taste"].value_counts(normalize=True)
+
+    def max_deviation(split: splits.Split) -> float:
+        deviations = []
+        for fold in ("val", "test"):
+            subset = frame[frame["id"].isin(split[fold])]
+            share = subset["taste"].value_counts(normalize=True)
+            for taste in overall.index:
+                deviations.append(abs(share.get(taste, 0) - overall[taste]))
+        return max(deviations)
+
+    random_deviation = max_deviation(splits.random_split(frame, seed=SEED))
+    scaffold_deviation = max_deviation(splits.scaffold_split(frame, seed=SEED))
+
+    assert scaffold_deviation > random_deviation
+
+
 def test_scaffold_split_folds_are_disjoint_and_cover_everything(frame):
     split = splits.scaffold_split(frame, seed=SEED)
 
