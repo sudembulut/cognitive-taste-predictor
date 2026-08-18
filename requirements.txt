@@ -24,6 +24,7 @@ requests==2.34.2
 matplotlib==3.11.1
 seaborn==0.13.2
 jupyterlab==4.6.3
+tabulate==0.10.0
 
 # Testing
 pytest==9.1.1
