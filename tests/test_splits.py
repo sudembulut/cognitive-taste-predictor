@@ -157,6 +157,15 @@ def test_committed_split_canonical_smiles_are_pairwise_disjoint(split_name):
         for fold in ("train", "val", "test")
     }
 
+    n_collected = sum(len(smiles) for smiles in smiles_by_fold.values())
+    assert n_collected == len(tastants), (
+        f"the three folds of '{split_name}' collected {n_collected} canonical "
+        f"SMILES between them but tastants.parquet has {len(tastants)} rows - "
+        "some split id was silently dropped (not found in smiles_of), which "
+        "would let the disjointness assertions below pass trivially on "
+        "emptied-out fold sets instead of actually checking for leakage"
+    )
+
     assert smiles_by_fold["train"] & smiles_by_fold["val"] == set()
     assert smiles_by_fold["train"] & smiles_by_fold["test"] == set()
     assert smiles_by_fold["val"] & smiles_by_fold["test"] == set()
