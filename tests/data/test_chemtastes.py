@@ -79,6 +79,23 @@ def test_clean_counts_missing_labels():
     assert report.n_missing_label == 1
 
 
+def test_clean_coerces_pubchem_cid_to_nullable_int_and_nulls_non_cid_values():
+    raw = make_raw([
+        ("0001", "Caffeine", 2519, "Cn1cnc2c1c(=O)n(C)c(=O)n2C", "Bitterness"),
+        ("0002", "Placeholder", "*", "CCO", "Bitterness"),
+        ("0003", "CAS number", "25353-74-6", "c1ccccc1", "Bitterness"),
+        ("0004", "Missing", None, "CCN", "Bitterness"),
+    ])
+    out, report = chemtastes.clean(raw)
+
+    assert str(out["pubchem_cid"].dtype) == "Int64"
+    by_id = out.set_index("id")["pubchem_cid"]
+    assert by_id["0001"] == 2519
+    assert pd.isna(by_id["0002"])
+    assert pd.isna(by_id["0003"])
+    assert pd.isna(by_id["0004"])
+
+
 def test_report_accounts_for_every_input_row():
     raw = make_raw([
         ("0001", "Caffeine", 1, "Cn1cnc2c1c(=O)n(C)c(=O)n2C", "Bitterness"),

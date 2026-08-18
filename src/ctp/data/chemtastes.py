@@ -131,10 +131,13 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, CleaningReport]:
             "taste": pd.Categorical(working["taste"], categories=TASTE_CLASSES),
             # PubChem CID is nominally numeric but the raw sheet mixes ints, CAS
             # numbers, "*" placeholders, and blanks in this column, so pyarrow
-            # cannot infer a single type. It is an identifier only (never used as a
-            # feature), so we store it as-is-but-stringified rather than coercing
-            # or dropping rows over a field the model never reads.
-            "pubchem_cid": working["PubChem CID"].astype(str),
+            # cannot infer a single type. A value that is not a genuine PubChem CID
+            # must not sit in a column named pubchem_cid, so anything that does not
+            # coerce to a number (CAS strings, "*" placeholders, blanks) becomes a
+            # null rather than being preserved or silently turned into the string
+            # "nan". Real CIDs are stored as pandas' nullable Int64 dtype, which
+            # pyarrow writes without complaint.
+            "pubchem_cid": pd.to_numeric(working["PubChem CID"], errors="coerce").astype("Int64"),
         }
     ).reset_index(drop=True)
 
