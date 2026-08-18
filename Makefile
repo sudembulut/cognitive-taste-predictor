@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: setup data clean-data splits features train test lab
+.PHONY: setup data clean-data splits features train validate test lab
 
 setup:
 	$(PIP) install --upgrade pip
@@ -23,6 +23,9 @@ features:
 
 train:
 	$(PY) -m ctp.models.train_classic
+
+validate:
+	$(PY) -m ctp.models.validate_external
 
 test:
 	.venv/bin/pytest

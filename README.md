@@ -80,6 +80,7 @@ make clean-data
 make splits
 make features
 make train
+make validate
 make test
 ```
 

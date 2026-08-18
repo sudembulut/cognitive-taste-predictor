@@ -1,0 +1,32 @@
+{
+  "accuracy": 0.5491372843210802,
+  "balanced_accuracy": 0.6580245288977787,
+  "confusion_matrix": [
+    [
+      390,
+      23
+    ],
+    [
+      578,
+      342
+    ]
+  ],
+  "labels": [
+    "bitter",
+    "sweet"
+  ],
+  "macro_f1": 0.5485519149547641,
+  "macro_roc_auc_ovr": 0.684365459522055,
+  "n_loaded": 2080,
+  "n_overlapping": 747,
+  "n_usable": 1333,
+  "per_class_f1": {
+    "bitter": 0.5648081100651702,
+    "sweet": 0.532295719844358
+  },
+  "per_class_support": {
+    "bitter": 413,
+    "sweet": 920
+  },
+  "status": "ok"
+}
