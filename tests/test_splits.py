@@ -1,0 +1,99 @@
+import json
+
+import pandas as pd
+import pytest
+
+from ctp import splits
+from ctp.config import SEED
+
+
+@pytest.fixture
+def frame():
+    """120 molecules across 3 tastes, with repeated scaffolds and some acyclics."""
+    rows = []
+    cyclic = ["c1ccccc1", "C1CCCCC1", "c1ccncc1", "c1ccc2ccccc2c1"]
+    for i in range(120):
+        if i % 4 == 0:
+            smiles = "C" * (i // 4 + 1) + "O"  # acyclic, no Murcko scaffold
+        else:
+            smiles = cyclic[i % len(cyclic)]
+        rows.append(
+            {
+                "id": f"{i:04d}",
+                "smiles_canonical": smiles,
+                "taste": ["bitter", "sweet", "umami"][i % 3],
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def test_random_split_folds_are_disjoint_and_cover_everything(frame):
+    split = splits.random_split(frame, seed=SEED)
+
+    train, val, test = set(split["train"]), set(split["val"]), set(split["test"])
+    assert train & val == set()
+    assert train & test == set()
+    assert val & test == set()
+    assert train | val | test == set(frame["id"])
+
+
+def test_random_split_is_deterministic_for_a_fixed_seed(frame):
+    assert splits.random_split(frame, seed=SEED) == splits.random_split(frame, seed=SEED)
+
+
+def test_random_split_preserves_class_proportions(frame):
+    split = splits.random_split(frame, seed=SEED)
+    overall = frame["taste"].value_counts(normalize=True)
+
+    for fold in ("train", "val", "test"):
+        subset = frame[frame["id"].isin(split[fold])]
+        share = subset["taste"].value_counts(normalize=True)
+        for taste in overall.index:
+            assert abs(share.get(taste, 0) - overall[taste]) < 0.15
+
+
+def test_scaffold_split_never_puts_one_scaffold_in_two_folds(frame):
+    from rdkit import Chem
+    from rdkit.Chem.Scaffolds import MurckoScaffold
+
+    split = splits.scaffold_split(frame, seed=SEED)
+    fold_of = {mid: fold for fold, ids in split.items() for mid in ids}
+
+    scaffold_folds: dict[str, set[str]] = {}
+    for _, row in frame.iterrows():
+        scaffold = MurckoScaffold.MurckoScaffoldSmiles(
+            mol=Chem.MolFromSmiles(row["smiles_canonical"])
+        )
+        if scaffold == "":
+            continue  # acyclic molecules are split randomly by design
+        scaffold_folds.setdefault(scaffold, set()).add(fold_of[row["id"]])
+
+    for scaffold, folds in scaffold_folds.items():
+        assert len(folds) == 1, f"scaffold {scaffold} leaked across {folds}"
+
+
+def test_scaffold_split_folds_are_disjoint_and_cover_everything(frame):
+    split = splits.scaffold_split(frame, seed=SEED)
+
+    train, val, test = set(split["train"]), set(split["val"]), set(split["test"])
+    assert train & val == set()
+    assert train & test == set()
+    assert val & test == set()
+    assert train | val | test == set(frame["id"])
+
+
+def test_save_and_load_round_trip(tmp_path, frame):
+    split = splits.random_split(frame, seed=SEED)
+    path = tmp_path / "random.json"
+
+    splits.save_split(split, path)
+    assert json.loads(path.read_text()).keys() == {"train", "val", "test"}
+    assert splits.load_split(path) == split
+
+
+def test_split_frame_returns_only_the_requested_fold(frame):
+    split = splits.random_split(frame, seed=SEED)
+    subset = splits.split_frame(frame, split, "test")
+
+    assert set(subset["id"]) == set(split["test"])
+    assert len(subset) == len(split["test"])
