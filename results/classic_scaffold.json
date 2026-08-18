@@ -1,0 +1,578 @@
+{
+  "maccs__logreg": {
+    "accuracy": 0.717201166180758,
+    "balanced_accuracy": 0.7114596273291924,
+    "confusion_matrix": [
+      [
+        133,
+        6,
+        23,
+        18,
+        4
+      ],
+      [
+        1,
+        8,
+        1,
+        0,
+        0
+      ],
+      [
+        16,
+        6,
+        82,
+        10,
+        1
+      ],
+      [
+        2,
+        0,
+        3,
+        15,
+        0
+      ],
+      [
+        1,
+        1,
+        2,
+        2,
+        8
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.6170482621243352,
+    "macro_roc_auc_ovr": 0.8952888273004648,
+    "per_class_f1": {
+      "bitter": 0.7893175074183977,
+      "sour": 0.5161290322580645,
+      "sweet": 0.7256637168141593,
+      "tasteless": 0.46153846153846156,
+      "umami": 0.5925925925925926
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  },
+  "maccs__rf": {
+    "accuracy": 0.8396501457725948,
+    "balanced_accuracy": 0.7176086956521739,
+    "confusion_matrix": [
+      [
+        163,
+        1,
+        14,
+        5,
+        1
+      ],
+      [
+        1,
+        7,
+        2,
+        0,
+        0
+      ],
+      [
+        8,
+        0,
+        98,
+        9,
+        0
+      ],
+      [
+        1,
+        1,
+        5,
+        13,
+        0
+      ],
+      [
+        3,
+        0,
+        3,
+        1,
+        7
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.7294864366516598,
+    "macro_roc_auc_ovr": 0.9541709098159231,
+    "per_class_f1": {
+      "bitter": 0.9055555555555556,
+      "sour": 0.7368421052631579,
+      "sweet": 0.8270042194092827,
+      "tasteless": 0.5416666666666666,
+      "umami": 0.6363636363636364
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  },
+  "maccs__xgb": {
+    "accuracy": 0.8454810495626822,
+    "balanced_accuracy": 0.6935714285714286,
+    "confusion_matrix": [
+      [
+        165,
+        2,
+        15,
+        1,
+        1
+      ],
+      [
+        4,
+        6,
+        0,
+        0,
+        0
+      ],
+      [
+        8,
+        0,
+        101,
+        6,
+        0
+      ],
+      [
+        5,
+        0,
+        5,
+        9,
+        1
+      ],
+      [
+        2,
+        0,
+        2,
+        1,
+        9
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.723726355877251,
+    "macro_roc_auc_ovr": 0.943716001216415,
+    "per_class_f1": {
+      "bitter": 0.8967391304347826,
+      "sour": 0.6666666666666666,
+      "sweet": 0.8487394957983193,
+      "tasteless": 0.4864864864864865,
+      "umami": 0.72
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  },
+  "mordred__logreg": {
+    "accuracy": 0.717201166180758,
+    "balanced_accuracy": 0.6207453416149068,
+    "confusion_matrix": [
+      [
+        134,
+        2,
+        26,
+        18,
+        4
+      ],
+      [
+        1,
+        6,
+        1,
+        1,
+        1
+      ],
+      [
+        13,
+        1,
+        90,
+        9,
+        2
+      ],
+      [
+        7,
+        0,
+        6,
+        7,
+        0
+      ],
+      [
+        1,
+        0,
+        3,
+        1,
+        9
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.6033404416582095,
+    "macro_roc_auc_ovr": 0.8578343778521778,
+    "per_class_f1": {
+      "bitter": 0.788235294117647,
+      "sour": 0.631578947368421,
+      "sweet": 0.7468879668049793,
+      "tasteless": 0.25,
+      "umami": 0.6
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  },
+  "mordred__rf": {
+    "accuracy": 0.8192419825072886,
+    "balanced_accuracy": 0.6278881987577639,
+    "confusion_matrix": [
+      [
+        166,
+        3,
+        15,
+        0,
+        0
+      ],
+      [
+        2,
+        4,
+        4,
+        0,
+        0
+      ],
+      [
+        11,
+        2,
+        93,
+        9,
+        0
+      ],
+      [
+        4,
+        0,
+        4,
+        12,
+        0
+      ],
+      [
+        2,
+        0,
+        5,
+        1,
+        6
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.6560691587035662,
+    "macro_roc_auc_ovr": 0.9353933724947847,
+    "per_class_f1": {
+      "bitter": 0.8997289972899729,
+      "sour": 0.42105263157894735,
+      "sweet": 0.788135593220339,
+      "tasteless": 0.5714285714285714,
+      "umami": 0.6
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  },
+  "mordred__xgb": {
+    "accuracy": 0.8396501457725948,
+    "balanced_accuracy": 0.631583850931677,
+    "confusion_matrix": [
+      [
+        169,
+        1,
+        14,
+        0,
+        0
+      ],
+      [
+        5,
+        5,
+        0,
+        0,
+        0
+      ],
+      [
+        10,
+        1,
+        99,
+        5,
+        0
+      ],
+      [
+        7,
+        0,
+        4,
+        9,
+        0
+      ],
+      [
+        3,
+        0,
+        4,
+        1,
+        6
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.6871367906861426,
+    "macro_roc_auc_ovr": 0.9471604906507999,
+    "per_class_f1": {
+      "bitter": 0.8941798941798942,
+      "sour": 0.5882352941176471,
+      "sweet": 0.8389830508474576,
+      "tasteless": 0.5142857142857142,
+      "umami": 0.6
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  },
+  "morgan__logreg": {
+    "accuracy": 0.7813411078717201,
+    "balanced_accuracy": 0.6233540372670807,
+    "confusion_matrix": [
+      [
+        158,
+        4,
+        15,
+        5,
+        2
+      ],
+      [
+        5,
+        4,
+        1,
+        0,
+        0
+      ],
+      [
+        15,
+        3,
+        88,
+        9,
+        0
+      ],
+      [
+        9,
+        1,
+        1,
+        9,
+        0
+      ],
+      [
+        2,
+        0,
+        3,
+        0,
+        9
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.6277327339111526,
+    "macro_roc_auc_ovr": 0.9143432041762457,
+    "per_class_f1": {
+      "bitter": 0.8471849865951743,
+      "sour": 0.36363636363636365,
+      "sweet": 0.7892376681614349,
+      "tasteless": 0.4186046511627907,
+      "umami": 0.72
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  },
+  "morgan__rf": {
+    "accuracy": 0.8309037900874635,
+    "balanced_accuracy": 0.6698757763975156,
+    "confusion_matrix": [
+      [
+        170,
+        0,
+        11,
+        1,
+        2
+      ],
+      [
+        5,
+        4,
+        1,
+        0,
+        0
+      ],
+      [
+        11,
+        3,
+        90,
+        11,
+        0
+      ],
+      [
+        4,
+        1,
+        3,
+        12,
+        0
+      ],
+      [
+        4,
+        0,
+        0,
+        1,
+        9
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.6830860990860991,
+    "macro_roc_auc_ovr": 0.9453262895245329,
+    "per_class_f1": {
+      "bitter": 0.8994708994708994,
+      "sour": 0.4444444444444444,
+      "sweet": 0.8181818181818182,
+      "tasteless": 0.5333333333333333,
+      "umami": 0.72
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  },
+  "morgan__xgb": {
+    "accuracy": 0.8367346938775511,
+    "balanced_accuracy": 0.6334782608695652,
+    "confusion_matrix": [
+      [
+        170,
+        2,
+        7,
+        4,
+        1
+      ],
+      [
+        5,
+        5,
+        0,
+        0,
+        0
+      ],
+      [
+        13,
+        0,
+        97,
+        5,
+        0
+      ],
+      [
+        5,
+        1,
+        6,
+        8,
+        0
+      ],
+      [
+        5,
+        0,
+        2,
+        0,
+        7
+      ]
+    ],
+    "labels": [
+      "bitter",
+      "sour",
+      "sweet",
+      "tasteless",
+      "umami"
+    ],
+    "macro_f1": 0.6738059062066719,
+    "macro_roc_auc_ovr": 0.9327821124318252,
+    "per_class_f1": {
+      "bitter": 0.8900523560209425,
+      "sour": 0.5555555555555556,
+      "sweet": 0.8546255506607929,
+      "tasteless": 0.43243243243243246,
+      "umami": 0.6363636363636364
+    },
+    "per_class_support": {
+      "bitter": 184,
+      "sour": 10,
+      "sweet": 115,
+      "tasteless": 20,
+      "umami": 14
+    }
+  }
+}
