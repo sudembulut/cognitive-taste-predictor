@@ -23,20 +23,42 @@ Derived from the literature guide *"Bilişsel Tat Algısı ve Veri Bilimi"*
 
 ## Prediction Task
 
-**Six-class single-label classification** of a molecule's taste:
+**Five-class single-label classification** of a molecule's taste:
 
-`sweet · bitter · umami · sour · salty · tasteless`
+`sweet · bitter · umami · sour · tasteless`
 
-ChemTastesDB's remaining classes (`non-sweet`, `multitaste`, `miscellaneous`) are
-excluded — they are either negative-definitions or unlabeled residue and would
-add noise without adding signal.
+The label comes from ChemTastesDB's `Class taste` column. Actual counts across the
+raw 2947 rows, measured 2026-08-18:
 
-The class distribution is severely imbalanced (the source reports ~1183 bitter
-against ~98 umami; sour and salty are expected to be smaller still). Exact counts
-after cleaning are determined in EDA. **If any class holds fewer than 30 molecules
-after cleaning, the handling of that class is an open decision to be made at that
-point** — either report it separately with its low support stated, or merge it —
-rather than assumed now.
+| `Class taste` | Count | Mapped to |
+|---|---|---|
+| Bitterness | 1183 | `bitter` |
+| Sweetness | 977 | `sweet` |
+| Non-sweetness | 233 | *excluded* |
+| Tastelessness | 203 | `tasteless` |
+| Multitaste | 113 | *excluded* |
+| Umaminess | 98 | `umami` |
+| Miscellaneous | 87 | *excluded* |
+| Sourness | 38 | `sour` |
+| Saltiness | 12 | *excluded — see below* |
+| (blank) | 3 | *excluded* |
+
+Target-class total before cleaning: **2499**.
+
+`non-sweet`, `multitaste`, and `miscellaneous` are excluded as negative-definitions
+or unlabeled residue.
+
+**Saltiness is excluded**, for two reasons. Twelve molecules cannot survive a
+three-way split — the test fold would hold two molecules, and a metric computed on
+two samples is noise, not measurement. More fundamentally, salty tastants *are*
+salts (NaCl, KCl); the desalting step in the cleaning pipeline keeps the largest
+fragment and reduces them to `[Na+]` or `[Cl-]`, on which fingerprints and graph
+learning are meaningless. The class falls outside this project's premise of
+predicting taste from organic molecular structure. EDA displays the class and
+states this reasoning rather than silently omitting it.
+
+`sour` (38) is retained but is low-support; its per-class metrics are reported with
+that caveat stated explicitly.
 
 ## Environment
 
@@ -97,11 +119,36 @@ imported by the notebooks. Nothing that matters lives only inside a notebook cel
 
 ## Data Sources
 
-| Source | Content | Role |
-|---|---|---|
-| ChemTastesDB (Zenodo DOI 10.5281/zenodo.5747393) | 2944 curated molecular tastants: name, PubChem CID, CAS, canonical SMILES, taste class | Primary training data |
-| BitterSweet (`cosylabiiit/bittersweet`) | bitter/sweet train and test TSVs | External validation |
-| IBM chemsense (`IBM/AI-assisted-chemical-sensing`) | 15-channel potentiometric e-tongue readings on wine samples | Method 3 input |
+All three verified reachable and structurally inspected on 2026-08-18.
+
+**ChemTastesDB** — Zenodo DOI 10.5281/zenodo.5747393, file
+`ChemTastesDB_database.xlsx` (275 KB), sheet `database`, 2947 rows × 8 columns:
+`ID, Name, PubChem CID, CAS number, canonical SMILES, Taste, Class taste,
+Reference_(cod)/[pp]`. `Class taste` is the clean 9-value label used for training;
+`Taste` is free text (177 distinct values such as "Slightly bitter",
+"Sweet(4); Bitter") kept only for EDA colour. Primary training data.
+
+**BitterSweet** — `cosylabiiit/bittersweet`, files `data/{bitter,sweet}-{train,test}.tsv`.
+Columns: `Name, Taste, Reference, SMILES, Canonical SMILES, Bitter` (the sweet files
+carry `In Bitter Domain, Sweet` instead of `Bitter`). Used for external validation
+of the bitter-vs-sweet decision boundary.
+
+> **Caveat that shapes how it is used:** BitterSweet cites "Rojas et al. (2017)" as a
+> source, and Rojas is also the author of ChemTastesDB — so the two sets share
+> molecules and BitterSweet is not cleanly external. Raw-string overlap measured
+> 1–16% per file, and RDKit re-canonicalization will raise that. Validation therefore
+> runs **only on BitterSweet molecules whose RDKit-canonical SMILES do not appear in
+> our training folds**, with the removed count reported. If fewer than 100 molecules
+> survive deduplication, the external-validation claim is dropped and the finding is
+> reported instead.
+
+**IBM chemsense** — `IBM/AI-assisted-chemical-sensing`, directory
+`src/chemsense/vision/resources/datasets/red_wines/`. 68 `.txt` files (CSV-formatted)
+across **7 wine classes** (AmaroneValpolicella, BarberaDAlba2017, Barolo2014,
+PalazzoDellaTorre, PasseggiandInVigna, Profasio2014, Valpolicella2018), 9–10 samples
+each. Each file: 80 data rows × 16 columns — `Time [s]` plus 15 differential voltage
+channels `V3-5 … V17-18`. Class is encoded in the filename as `<WineName>_<n>.txt`.
+Method 3 input.
 
 `src/ctp/data/download.py` fetches each source into `data/raw/`, skips files that
 already exist, and verifies integrity by SHA256. Only
@@ -121,14 +168,14 @@ Implemented in `chemtastes.py`, one function per step, each unit tested:
    ways can land in both train and test, leaking the label.
 5. **Drop conflicting labels** — the same canonical SMILES annotated with two
    different tastes is removed and logged.
-6. **Filter** to the six target classes.
+6. **Filter** to the five target classes.
 
 Output: `data/processed/tastants.parquet` with columns
 `id, smiles_canonical, taste, pubchem_cid, source`.
 
 **No data is dropped silently.** Every failed parse, every coerced descriptor
 column, every conflicting label is counted and reported, so the EDA can state
-"started with 2944, continued with N, here is the breakdown of the difference."
+"started with 2947 rows and 2499 in-scope molecules, continued with N, here is the breakdown of the difference."
 
 ## Splits
 
@@ -203,17 +250,30 @@ one of the more interesting results in the project.
 
 ## Method 3 — E-Tongue Sensor Signals (notebook 05)
 
-15-channel time-series voltage readings from IBM chemsense are converted to
-Gramian Angular Field images with `pyts`, then fed to an ImageNet-pretrained
-ResNet18 (frozen backbone, new classification head).
+**Task:** classify a wine sample into one of 7 varieties from its e-tongue trace.
+**68 samples total** (9–10 per class), each an 80-timestep × 15-channel matrix.
+
+**Encoding:** each of the 15 channels is converted to an 80×80 Gramian Angular
+Summation Field with `pyts.image.GramianAngularField`. The 15 resulting fields are
+tiled into a 4×4 mosaic (the 16th cell zero-filled), giving one 320×320 grayscale
+image per sample, which is replicated across 3 channels and resized to 224×224 for
+the ImageNet stem. Tiling keeps every channel visible to the network without
+inventing a false RGB mapping that would imply three channels matter more than the
+other twelve.
+
+**Model:** ImageNet-pretrained ResNet18, backbone frozen, new 7-way head.
 
 **A baseline is mandatory.** Summary statistics per channel (mean, standard
-deviation, slope, min/max) are extracted from the same series and fed to a Random
-Forest. If GAF+CNN does not beat this baseline, the report says so plainly —
-a visually impressive method that adds nothing must be reported as adding nothing.
+deviation, slope, min, max — 75 features per sample) are extracted from the same
+series and fed to a Random Forest. If GAF+CNN does not beat this baseline, the
+report says so plainly — a visually impressive method that adds nothing must be
+reported as adding nothing.
 
-The dataset is small, so results are reported as mean ± standard deviation over
-cross-validation folds rather than from a single split.
+**Evaluation:** 68 samples is far too few for a single held-out split, so results
+are reported as mean ± standard deviation of macro-F1 over stratified 5-fold
+cross-validation, for both the CNN and the baseline, on identical folds. Given
+~2 samples per class per fold, this section states its own uncertainty plainly
+rather than presenting a single confident number.
 
 ## Comparison (notebook 06)
 
@@ -229,7 +289,7 @@ to "what do you do when you don't know the sample's chemical formula?"
 
 The user pastes a SMILES string or picks a preset example (caffeine → bitter,
 sucralose → sweet, MSG → umami). The app renders the molecule with RDKit, runs
-**both** the Random Forest and the AttentiveFP model, and shows the six taste
+**both** the Random Forest and the AttentiveFP model, and shows the five taste
 probabilities side by side. Where the two models disagree is the most instructive
 part of the demo.
 
