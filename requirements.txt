@@ -12,6 +12,8 @@ mordredcommunity==2.0.7
 # Machine learning
 scikit-learn==1.9.0
 imbalanced-learn==0.14.2
+# macOS: run 'brew install libomp' first — xgboost's compiled extension needs
+# libomp.dylib and will not import without it.
 xgboost==3.4.1
 shap==0.52.0
 

@@ -7,7 +7,6 @@ random-split score comes from having seen close analogues during training.
 
 from __future__ import annotations
 
-import json
 from itertools import product
 
 import numpy as np
@@ -64,7 +63,15 @@ def _fit_and_score(
         proba = pipeline.predict_proba(X_test)
         # The estimator's `classes_` are integer codes into TASTE_CLASSES. Rebuild
         # the column order so column j always means TASTE_CLASSES[j], whatever
-        # subset of classes happened to appear in this training fold.
+        # subset of classes happened to appear in this training fold. This holds
+        # for logreg and rf regardless of which classes are missing. XGBoost's
+        # sklearn API is stricter: it requires the encoded labels in a training
+        # fold to form a contiguous 0..k-1 range, and raises
+        # `ValueError: Invalid classes inferred...` if a fold is missing a class
+        # from the middle of that range rather than only from the end. That means
+        # a fold missing a middle class fails loudly at fit time instead of being
+        # silently misordered here. It does not trigger on any split currently in
+        # this repository, since every training fold contains all five classes.
         column_for = {int(code): position for position, code in enumerate(pipeline.named_steps["model"].classes_)}
         y_proba = np.column_stack(
             [
