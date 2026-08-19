@@ -13,16 +13,18 @@ import numpy as np
 import pandas as pd
 from sklearn.utils.class_weight import compute_sample_weight
 
-from ctp.config import PROCESSED_DIR, RESULTS_DIR, SEED, SPLITS_DIR, TASTE_CLASSES, set_seed
-from ctp.evaluation.metrics import classification_metrics, save_metrics
-from ctp.models.classic import (
-    FEATURE_KINDS,
-    MODELS,
-    build_pipeline,
+from ctp.config import (
+    PROCESSED_DIR,
+    RESULTS_DIR,
+    SEED,
+    SPLITS_DIR,
+    TASTE_CLASSES,
     decode_labels,
     encode_labels,
-    load_features,
+    set_seed,
 )
+from ctp.evaluation.metrics import classification_metrics, save_metrics
+from ctp.models.classic import FEATURE_KINDS, MODELS, build_pipeline, load_features
 from ctp.splits import load_split
 
 SPLIT_NAMES = ("random", "scaffold")

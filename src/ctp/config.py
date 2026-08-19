@@ -6,6 +6,7 @@ Every module imports its paths and its seed from here. Nothing else defines them
 from __future__ import annotations
 
 import random
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -40,6 +41,23 @@ CLASS_TASTE_MAP: dict[str, str] = {
 # Canonical label order. Index in this list IS the integer label everywhere in the
 # project, so it must stay alphabetical and must never be reordered.
 TASTE_CLASSES: list[str] = sorted(set(CLASS_TASTE_MAP.values()))
+
+
+def encode_labels(labels: Sequence[str]) -> np.ndarray:
+    """Map taste names to their canonical integer codes.
+
+    XGBoost rejects string targets outright, and mixing string labels for some
+    estimators with integer labels for others would mean two different code paths
+    for reading back probabilities. Everything is encoded once, here.
+    """
+    code_of = {name: index for index, name in enumerate(TASTE_CLASSES)}
+    return np.array([code_of[label] for label in labels], dtype=int)
+
+
+def decode_labels(codes: Sequence[int]) -> np.ndarray:
+    """Inverse of `encode_labels`."""
+    return np.array([TASTE_CLASSES[int(code)] for code in codes])
+
 
 # Out-of-scope values kept only so EDA can report what was excluded and why.
 EXCLUDED_CLASS_TASTES: tuple[str, ...] = (

@@ -24,8 +24,7 @@ from torch_geometric.data import Data
 from torch_geometric.utils import from_smiles
 from torch_geometric.utils.smiles import e_map, x_map
 
-from ctp.config import PROCESSED_DIR, SPLITS_DIR
-from ctp.models.classic import encode_labels
+from ctp.config import PROCESSED_DIR, SPLITS_DIR, encode_labels
 from ctp.splits import load_split, split_frame
 
 # Column order in PyG's integer-coded tensors. Fixed by the library, restated here

@@ -11,7 +11,6 @@ makes the mistake structurally impossible.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
@@ -23,7 +22,14 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
-from ctp.config import FEATURES_DIR, SEED, TASTE_CLASSES
+from ctp.config import FEATURES_DIR, SEED, TASTE_CLASSES, decode_labels, encode_labels
+
+# Re-exported for backward compatibility: `encode_labels`/`decode_labels` live in
+# `ctp.config` now (they are a project-wide label convention, not a model concern),
+# but committed notebook code still does `from ctp.models.classic import encode_labels`.
+# Keep this re-export so that path keeps working without editing notebooks. `__all__`
+# marks the re-export as intentional so a lint autofix does not prune it as unused.
+__all__ = ["decode_labels", "encode_labels"]
 
 MODELS = ("logreg", "rf", "xgb")
 FEATURE_KINDS = ("morgan", "maccs", "mordred")
@@ -115,19 +121,3 @@ def load_features(kind: str) -> tuple[np.ndarray, list[str]]:
             f"but the index lists {len(ids)} ids"
         )
     return matrix, ids
-
-
-def encode_labels(labels: Sequence[str]) -> np.ndarray:
-    """Map taste names to their canonical integer codes.
-
-    XGBoost rejects string targets outright, and mixing string labels for some
-    estimators with integer labels for others would mean two different code paths
-    for reading back probabilities. Everything is encoded once, here.
-    """
-    code_of = {name: index for index, name in enumerate(TASTE_CLASSES)}
-    return np.array([code_of[label] for label in labels], dtype=int)
-
-
-def decode_labels(codes: Sequence[int]) -> np.ndarray:
-    """Inverse of `encode_labels`."""
-    return np.array([TASTE_CLASSES[int(code)] for code in codes])

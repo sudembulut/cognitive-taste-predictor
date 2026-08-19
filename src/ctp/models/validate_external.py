@@ -11,11 +11,11 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ctp.config import PROCESSED_DIR, SEED, SPLITS_DIR, TASTE_CLASSES, set_seed
+from ctp.config import PROCESSED_DIR, SEED, SPLITS_DIR, TASTE_CLASSES, encode_labels, set_seed
 from ctp.data import bittersweet
 from ctp.evaluation.metrics import classification_metrics, save_metrics
 from ctp.features.fingerprints import featurize
-from ctp.models.classic import build_pipeline, encode_labels, load_features
+from ctp.models.classic import build_pipeline, load_features
 from ctp.splits import load_split
 
 MIN_USABLE = 100
