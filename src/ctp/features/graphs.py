@@ -24,7 +24,8 @@ from torch_geometric.data import Data
 from torch_geometric.utils import from_smiles
 from torch_geometric.utils.smiles import e_map, x_map
 
-from ctp.config import PROCESSED_DIR, SPLITS_DIR, TASTE_CLASSES
+from ctp.config import PROCESSED_DIR, SPLITS_DIR
+from ctp.models.classic import encode_labels
 from ctp.splits import load_split, split_frame
 
 # Column order in PyG's integer-coded tensors. Fixed by the library, restated here
@@ -105,6 +106,17 @@ def encode_graph(smiles: str, vocab: GraphVocabulary) -> Data:
     """One molecule as a PyG graph with one-hot node and edge features."""
     raw = from_smiles(smiles)
 
+    if raw.x.shape[0] == 0:
+        # `from_smiles` does not raise on unparseable input: it silently falls
+        # back to an empty (0-atom, 0-edge) `Data` instead of erroring. Letting
+        # that through would replace a garbled SMILES with a graph that is
+        # indistinguishable from "molecule with no atoms" - a silent zero,
+        # exactly the failure mode `fingerprints._mol_or_raise` refuses. Raise
+        # here for the same reason. This is a zero-*atom* check only; zero-bond,
+        # single-atom molecules such as [OH-] and [Br-] are real and must not
+        # trip it.
+        raise ValueError(f"could not parse SMILES: {smiles!r}")
+
     x = _one_hot(raw.x, vocab.node, NODE_FEATURES, vocab.node_width())
 
     if raw.edge_attr.numel():
@@ -119,12 +131,14 @@ def encode_graph(smiles: str, vocab: GraphVocabulary) -> Data:
 
 def build_dataset(df: pd.DataFrame, vocab: GraphVocabulary) -> list[Data]:
     """Encode every row, attaching the integer label and the molecule id."""
-    code_of = {name: index for index, name in enumerate(TASTE_CLASSES)}
+    # Reuse the classical pipeline's label encoder rather than re-deriving the
+    # name -> index mapping here, so the two paths cannot drift apart.
+    labels = encode_labels(df["taste"].astype(str).tolist())
 
     dataset = []
-    for _, row in df.iterrows():
+    for (_, row), label in zip(df.iterrows(), labels):
         data = encode_graph(row["smiles_canonical"], vocab)
-        data.y = torch.tensor([code_of[str(row["taste"])]], dtype=torch.int64)
+        data.y = torch.tensor([int(label)], dtype=torch.int64)
         data.mol_id = str(row["id"])
         dataset.append(data)
     return dataset

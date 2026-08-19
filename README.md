@@ -84,6 +84,13 @@ make validate
 make test
 ```
 
+**Import order on macOS:** `torch` bundles its own OpenMP runtime; `xgboost` links
+Homebrew's. If a single process imports `torch` before `xgboost` runs its first
+`.fit()`, the two OpenMP runtimes collide and the process segfaults. Always
+`import xgboost` before `import torch` in any script or notebook that needs both.
+`conftest.py` already forces this order for the test suite; nothing does it for
+notebooks or ad hoc scripts yet.
+
 ## Layout
 
 - `notebooks/` — the narrative, run in numbered order

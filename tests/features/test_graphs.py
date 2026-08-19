@@ -1,15 +1,16 @@
-import json
-
 import pandas as pd
 import pytest
 import torch
 
+from ctp.config import PROCESSED_DIR, SPLITS_DIR
 from ctp.features import graphs
+from ctp.splits import load_split, split_frame
 
 
 CAFFEINE = "Cn1cnc2c1c(=O)n(C)c(=O)n2C"
 ETHANOL = "CCO"
 BROMIDE = "[Br-]"
+HYDROXIDE = "[OH-]"
 
 
 def test_vocabulary_records_only_observed_categories():
@@ -58,15 +59,38 @@ def test_unseen_category_lands_in_the_unknown_slot_rather_than_erroring():
     assert data.x[1, unknown_index] == 1.0
 
 
-def test_a_molecule_with_no_bonds_still_encodes():
-    # [Br-] comes from desalting lithium bromide and has zero edges. It must survive:
-    # the committed splits include it, and dropping it would change the test set.
-    vocab = graphs.build_vocabulary([ETHANOL, BROMIDE])
-    data = graphs.encode_graph(BROMIDE, vocab)
+@pytest.mark.parametrize("ion", [BROMIDE, HYDROXIDE])
+def test_a_molecule_with_no_bonds_still_encodes(ion):
+    # [Br-] and [OH-] come from desalting and have one atom and zero edges. They
+    # must survive: the committed splits include them, and dropping either would
+    # change the test set. This is zero *bonds*, not zero *atoms*, and must not
+    # be confused with the unparseable-SMILES case checked below.
+    vocab = graphs.build_vocabulary([ETHANOL, ion])
+    data = graphs.encode_graph(ion, vocab)
 
     assert data.x.shape[0] == 1
     assert data.edge_index.shape[1] == 0
     assert data.edge_attr.shape == (0, vocab.edge_width())
+
+
+@pytest.mark.parametrize("bad_smiles", ["not a molecule", "", "C((("])
+def test_unparseable_smiles_raises_instead_of_returning_an_empty_graph(bad_smiles):
+    # `from_smiles` does not raise on unparseable input - it silently falls back
+    # to a 0-atom, 0-edge `Data`. Left unchecked, that empty graph would pass
+    # through indistinguishable from a real (if bond-free) molecule, poisoning
+    # training with a silent zero. `encode_graph` must refuse it instead, the
+    # same way `fingerprints._mol_or_raise` refuses an unparseable SMILES.
+    vocab = graphs.build_vocabulary([ETHANOL])
+
+    with pytest.raises(ValueError, match="could not parse SMILES"):
+        graphs.encode_graph(bad_smiles, vocab)
+
+
+def test_unparseable_smiles_error_names_the_offending_string():
+    vocab = graphs.build_vocabulary([ETHANOL])
+
+    with pytest.raises(ValueError, match=r"C\(\(\("):
+        graphs.encode_graph("C(((", vocab)
 
 
 def test_encoding_is_deterministic():
@@ -107,3 +131,47 @@ def test_build_dataset_attaches_labels_and_ids_in_frame_order():
     assert dataset[0].y.tolist() == [0]  # bitter is index 0 of TASTE_CLASSES
     assert dataset[1].y.tolist() == [2]  # sweet is index 2
     assert dataset[0].y.dtype == torch.int64
+
+
+@pytest.mark.skipif(
+    not (PROCESSED_DIR / "tastants.parquet").exists(),
+    reason=(
+        "data/processed/tastants.parquet is gitignored and not present in this "
+        "checkout. Regenerate it with `make clean-data` to run this test."
+    ),
+)
+@pytest.mark.skipif(
+    not (PROCESSED_DIR / graphs.VOCABULARY_FILENAME).exists(),
+    reason=(
+        f"data/processed/{graphs.VOCABULARY_FILENAME} is gitignored and not "
+        "present in this checkout. Regenerate it with `python -m ctp.features.graphs` "
+        "to run this test."
+    ),
+)
+@pytest.mark.parametrize("split_name", ["random", "scaffold"])
+def test_committed_split_molecules_all_encode_one_graph_per_row_in_order(split_name):
+    """No-molecule-dropped regression test (spec-mandated).
+
+    This is the load-bearing guarantee of the whole GNN plan: every molecule in
+    every fold of both committed splits must encode to exactly one `Data` object,
+    in the frame's row order, with `mol_id` matching the frame's `id` column. If
+    `encode_graph` ever silently dropped or reordered a molecule (e.g. because a
+    future change let some other exception be swallowed, or because iteration
+    order changed), the GNN would end up scored on a different test set than
+    Plan 1's classical models and the whole comparison would be void - while a
+    row-count-only check could still pass by accident. This test reads the real,
+    committed split files and the real processed table so that stronger
+    guarantee is pinned rather than merely implied.
+    """
+    tastants = pd.read_parquet(PROCESSED_DIR / "tastants.parquet")
+    vocab = graphs.GraphVocabulary.load(PROCESSED_DIR / graphs.VOCABULARY_FILENAME)
+    split = load_split(SPLITS_DIR / f"{split_name}.json")
+
+    for fold in ("train", "val", "test"):
+        subset = split_frame(tastants, split, fold)
+        assert len(subset) > 0
+
+        dataset = graphs.build_dataset(subset, vocab)
+
+        assert len(dataset) == len(subset)
+        assert [d.mol_id for d in dataset] == subset["id"].astype(str).tolist()
