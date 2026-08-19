@@ -22,7 +22,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
-from ctp.config import FEATURES_DIR, SEED, TASTE_CLASSES, decode_labels, encode_labels
+from ctp.config import FEATURES_DIR, SEED, decode_labels, encode_labels
 
 # Re-exported for backward compatibility: `encode_labels`/`decode_labels` live in
 # `ctp.config` now (they are a project-wide label convention, not a model concern),

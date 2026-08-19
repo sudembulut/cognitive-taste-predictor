@@ -18,12 +18,18 @@
 # (exit 139) as soon as xgboost tries to run its fit. If xgboost's OpenMP
 # is loaded first instead, both runtimes coexist without crashing.
 #
-# conftest.py already protects the pytest process by importing xgboost
-# before test collection. But that only covers pytest. Any notebook or
-# script that imports something from `ctp` and later imports/fits xgboost
-# has no such protection unless the guard lives here too. Importing
-# xgboost at package import time guarantees XGBoost's OpenMP runtime
-# always wins the race, regardless of what the caller imports afterward.
+# Scope of this guard: it protects any process that imports something from
+# `ctp` before torch's OpenMP runtime gets loaded. Importing xgboost at
+# package import time guarantees XGBoost's OpenMP runtime wins the race for
+# every such caller, notebooks and ad hoc scripts included.
+#
+# It does NOT cover a module that imports torch before it imports anything
+# from `ctp` — by then torch's OpenMP is already loaded and this guard fires
+# too late. That is exactly what happens during pytest collection: some test
+# modules `import torch` first and `from ctp...` second. Root conftest.py is
+# the second layer that covers that case, by importing xgboost before any
+# test module is collected. The two guards are not redundant; each covers an
+# import order the other doesn't.
 #
 # Cost: `import xgboost` takes ~1.2s, so every `ctp` import now pays that
 # cost, including lightweight modules like `ctp.config`. That is a

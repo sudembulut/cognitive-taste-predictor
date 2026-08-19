@@ -1,6 +1,9 @@
 """Project-wide paths, constants, and seeding.
 
 Every module imports its paths and its seed from here. Nothing else defines them.
+This module also owns the canonical label-encoding convention: `TASTE_CLASSES`
+fixes the taste-name-to-integer-code order, and `encode_labels`/`decode_labels`
+are the single place that convert between the two.
 """
 
 from __future__ import annotations

@@ -86,10 +86,13 @@ make test
 
 **Import order on macOS:** `torch` bundles its own OpenMP runtime; `xgboost` links
 Homebrew's. If a single process imports `torch` before `xgboost` runs its first
-`.fit()`, the two OpenMP runtimes collide and the process segfaults. Always
-`import xgboost` before `import torch` in any script or notebook that needs both.
-`conftest.py` already forces this order for the test suite; nothing does it for
-notebooks or ad hoc scripts yet.
+`.fit()`, the two OpenMP runtimes collide and the process segfaults. `ctp/__init__.py`
+imports `xgboost` at package import time, so any notebook or script that imports
+something from `ctp` before touching torch is already covered. `conftest.py`
+provides a second layer for the test suite, covering test modules that `import
+torch` before they import anything from `ctp`. If you write code that imports both
+`xgboost` and `torch` directly without going through `ctp`, the rule is still:
+`import xgboost` before `import torch`.
 
 ## Layout
 
