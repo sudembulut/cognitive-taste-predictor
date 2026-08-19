@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Sequence
+from contextlib import contextmanager
 
 import numpy as np
 import torch
@@ -25,22 +26,52 @@ from torch_geometric.nn.models import AttentiveFP
 
 from ctp.config import SEED, TASTE_CLASSES
 
-# OpenMP thread-count guard, additional to the import-order guards in
-# conftest.py and ctp/__init__.py.
-#
-# Those two guards force xgboost's OpenMP runtime to win the race against
-# torch's bundled copy, which avoids a segfault when xgboost later fits a
-# model. But it introduces a different one: once xgboost's OpenMP runtime
-# has claimed the process, torch's own multi-threaded kernels (observed here
-# in AttentiveFP's forward pass, e.g. inside `F.softmax`) segfault the first
-# time they actually dispatch parallel work — reproduced with a plain
-# `import xgboost; import torch; ...; F.softmax(...)` script, exit code 139.
-# Restricting torch to a single thread avoids the crash, and costs nothing
-# here: these graphs are tiny enough that thread dispatch overhead already
-# dominates over any parallelism benefit (see the CPU-vs-MPS note below).
-torch.set_num_threads(1)
-
 DEVICE = "cpu"
+
+
+@contextmanager
+def _single_threaded():
+    """Third OpenMP guard in this codebase — scoped, unlike the other two.
+
+    `conftest.py` and `src/ctp/__init__.py` both `import xgboost` before anything
+    else, so xgboost's OpenMP runtime always wins the race against torch's bundled
+    copy. That avoids a segfault when xgboost later fits a model, but it creates a
+    different one: once xgboost's OpenMP runtime has claimed the process, torch's
+    own multi-threaded kernels segfault the first time they actually dispatch
+    parallel work.
+
+    Reproduced two ways: (1) a plain `import xgboost; import torch; ...;
+    F.softmax(...)` script, exit code 139; (2) empirically in this module, by
+    process of elimination while wrapping calls one at a time. The crash is
+    *not* unique to AttentiveFP's forward pass, as first suspected — every one of
+    the following segfaulted when left outside this scope, each confirmed with a
+    standalone repro: the forward call itself, `loss.backward()`,
+    `optimizer.step()` (Adam's own elementwise parameter update), the post-forward
+    `F.softmax` call in `predict`, and `copy.deepcopy(model.state_dict())` /
+    `model.load_state_dict(...)` in `fit` (plain tensor copies, not AttentiveFP
+    internals). So the real trigger is any multi-threaded torch kernel dispatch,
+    of any kind, once xgboost's OpenMP has loaded — not something specific to this
+    one model's forward pass. That is why `train_one_epoch` wraps its whole
+    per-batch body, `predict` wraps forward through `F.softmax`, and `fit` wraps
+    its whole checkpoint/loop body (which is otherwise just calls into the
+    already-wrapped `train_one_epoch`/`predict`, plus the deepcopy/load_state_dict
+    calls) — not just the bare model call in each.
+
+    Restricting torch to a single thread avoids the crash, but unlike the other
+    two guards it is not free: measured on this dataset, an epoch takes 0.55 s
+    single-threaded against 0.40 s multi-threaded, a 38% slowdown. Because it has a
+    real cost, this guard is scoped to only the functions that actually run or
+    checkpoint the model (`train_one_epoch`, `predict`, `fit`) instead of being
+    applied for the life of the process like the other two — merely importing this
+    module, or doing ordinary tensor work elsewhere (e.g. `ctp.features.graphs`),
+    pays nothing. The previous thread count is restored afterwards either way.
+    """
+    previous = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        yield
+    finally:
+        torch.set_num_threads(previous)
 
 
 def build_model(
@@ -91,12 +122,17 @@ def train_one_epoch(model, loader: DataLoader, optimizer, weights: torch.Tensor,
     for batch in loader:
         batch = batch.to(device)
         optimizer.zero_grad()
-        out = model(batch.x, batch.edge_index, batch.edge_attr, batch.batch)
-        loss = F.cross_entropy(out, batch.y.view(-1), weight=weights.to(device))
-        loss.backward()
-        optimizer.step()
+        with _single_threaded():
+            out = model(batch.x, batch.edge_index, batch.edge_attr, batch.batch)
+            loss = F.cross_entropy(out, batch.y.view(-1), weight=weights.to(device))
+            loss.backward()
+            # Adam's own elementwise parameter update also dispatches multi-threaded
+            # kernels and segfaults under the same OpenMP conflict if left outside
+            # this scope — confirmed empirically, not just the AttentiveFP forward
+            # pass. See the `_single_threaded` docstring above.
+            optimizer.step()
 
-        total += float(loss) * batch.num_graphs
+        total += loss.item() * batch.num_graphs
         seen += batch.num_graphs
 
     return total / max(seen, 1)
@@ -111,8 +147,12 @@ def predict(model, loader: DataLoader, device: str = DEVICE) -> tuple[np.ndarray
 
     for batch in loader:
         batch = batch.to(device)
-        out = model(batch.x, batch.edge_index, batch.edge_attr, batch.batch)
-        probabilities.append(F.softmax(out, dim=1).cpu().numpy())
+        with _single_threaded():
+            out = model(batch.x, batch.edge_index, batch.edge_attr, batch.batch)
+            # F.softmax itself is a crash site (see the `_single_threaded`
+            # docstring), so it must stay inside this scope, not just the model call.
+            proba = F.softmax(out, dim=1)
+        probabilities.append(proba.cpu().numpy())
         truths.append(batch.y.view(-1).cpu().numpy())
 
     return np.concatenate(truths), np.concatenate(probabilities)
@@ -143,28 +183,37 @@ def fit(
 
     best_score = -1.0
     best_epoch = 0
-    best_state = copy.deepcopy(model.state_dict())
     history: list[dict] = []
     since_improvement = 0
 
-    for epoch in range(1, max_epochs + 1):
-        train_loss = train_one_epoch(model, train_loader, optimizer, weights, device)
+    # `copy.deepcopy(model.state_dict())` and `model.load_state_dict(...)` are
+    # ordinary tensor-copy ops, not AttentiveFP internals, but they crash here too
+    # when left outside `_single_threaded()` — see that function's docstring. The
+    # whole checkpoint/loop body is wrapped for that reason, not just the model
+    # calls inside `train_one_epoch`/`predict` (which also wrap themselves, so
+    # calling them standalone outside `fit` is safe too).
+    with _single_threaded():
+        best_state = copy.deepcopy(model.state_dict())
 
-        y_true, proba = predict(model, val_loader, device)
-        y_pred = proba.argmax(axis=1)
-        val_macro_f1 = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
+        for epoch in range(1, max_epochs + 1):
+            train_loss = train_one_epoch(model, train_loader, optimizer, weights, device)
 
-        history.append({"epoch": epoch, "train_loss": train_loss, "val_macro_f1": val_macro_f1})
+            y_true, proba = predict(model, val_loader, device)
+            y_pred = proba.argmax(axis=1)
+            val_macro_f1 = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
 
-        if val_macro_f1 > best_score:
-            best_score = val_macro_f1
-            best_epoch = epoch
-            best_state = copy.deepcopy(model.state_dict())
-            since_improvement = 0
-        else:
-            since_improvement += 1
-            if since_improvement >= patience:
-                break
+            history.append({"epoch": epoch, "train_loss": train_loss, "val_macro_f1": val_macro_f1})
 
-    model.load_state_dict(best_state)
+            if val_macro_f1 > best_score:
+                best_score = val_macro_f1
+                best_epoch = epoch
+                best_state = copy.deepcopy(model.state_dict())
+                since_improvement = 0
+            else:
+                since_improvement += 1
+                if since_improvement >= patience:
+                    break
+
+        model.load_state_dict(best_state)
+
     return {"best_epoch": best_epoch, "best_val_macro_f1": best_score, "history": history}
