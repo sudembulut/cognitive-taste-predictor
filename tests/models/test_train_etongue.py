@@ -96,8 +96,11 @@ def test_compare_methods_rms_with_two_nonzero_unequal_spreads():
     expected_rms = math.sqrt((0.06 ** 2 + 0.02 ** 2) / 2)
     assert comparison["pooled_fold_std"] == pytest.approx(expected_rms)
     # RMS must sit strictly between the two individual spreads' mean and the
-    # larger of the two, never below the mean-of-SDs value.
-    assert expected_rms > (0.06 + 0.02) / 2
+    # larger of the two, never below the mean-of-SDs value and never above the
+    # larger individual spread. Both bounds are checked against the function's own
+    # returned value, not against locally recomputed arithmetic.
+    assert comparison["pooled_fold_std"] > (0.06 + 0.02) / 2
+    assert comparison["pooled_fold_std"] < max(0.06, 0.02)
 
 
 # ---------------------------------------------------------------------------

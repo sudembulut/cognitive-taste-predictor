@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from sklearn.model_selection import cross_val_score
 
 from ctp.data.chemsense import CHANNELS
 from ctp.models import etongue_baseline as baseline
@@ -61,6 +62,10 @@ def test_features_are_deterministic():
 
 
 def test_baseline_is_seeded_and_learns_a_separable_problem():
+    # A 500-tree forest fits its own training set almost tautologically, so scoring
+    # on held-out folds (cross_val_score) is the real test of "learns a separable
+    # problem" -- training-set accuracy alone would pass even for a model that
+    # generalises badly.
     rng = np.random.default_rng(3)
     X = np.concatenate([rng.normal(0.0, 0.1, size=(10, 80, 15)),
                         rng.normal(5.0, 0.1, size=(10, 80, 15))])
@@ -68,7 +73,7 @@ def test_baseline_is_seeded_and_learns_a_separable_problem():
     features, _ = baseline.summary_features(X)
 
     model = baseline.build_baseline()
-    model.fit(features, y)
-
     assert model.random_state == 42
-    assert (model.predict(features) == y).all()
+
+    scores = cross_val_score(model, features, y, cv=5)
+    assert scores.mean() == pytest.approx(1.0)
