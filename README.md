@@ -113,8 +113,12 @@ Forest baseline on identical folds.
 baseline's zero spread sits at the ceiling (macro-F1's maximum value of 1.000)
 and is a ceiling artefact, not evidence of a zero noise floor — `notebooks/
 05_etongue_gaf_cnn.ipynb` Section 5 works through that distinction, and Section 6
-carries the mandatory feature-ablation ladder that rules out a data leak behind
-the baseline's perfect score. Both methods are far above the 1-in-7 chance level
+carries the mandatory feature-ablation ladder, which argues against a trivial
+shortcut behind the baseline's perfect score without ruling out a leak — no
+ablation can. That ladder also shows one channel of the fifteen (V7-9, five
+statistics) scores 0.939 on its own, statistically tied with the CNN pipeline,
+and that the load-bearing caveat is the single measurement session per variety
+this dataset cannot resolve. Both methods are far above the 1-in-7 chance level
 of 0.143.
 
 **Method 3 is not comparable to methods 1 and 2** and is not placed in the table
