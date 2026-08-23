@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: setup data clean-data splits features graphs train train-gnn validate test lab
+.PHONY: setup data clean-data splits features graphs train train-gnn validate etongue test lab
 
 setup:
 	$(PIP) install --upgrade pip
@@ -29,6 +29,9 @@ train:
 
 train-gnn:
 	$(PY) -m ctp.models.train_gnn
+
+etongue:
+	$(PY) -m ctp.models.train_etongue
 
 validate:
 	$(PY) -m ctp.models.validate_external
