@@ -1,8 +1,13 @@
+import os
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 import torch
 
 from ctp.features import gaf
+from ctp.openmp import single_threaded
 
 
 @pytest.fixture
@@ -85,9 +90,57 @@ def test_to_model_input_produces_a_normalised_three_channel_batch(series):
 
     # The three planes are replicas of one grayscale image, not three signals.
     # Undo each plane's own ImageNet normalisation and they must coincide.
-    planes = [batch[0, c] * gaf.IMAGENET_STD[c] + gaf.IMAGENET_MEAN[c] for c in range(3)]
-    assert torch.allclose(planes[0], planes[1], atol=1e-5)
-    assert torch.allclose(planes[0], planes[2], atol=1e-5)
+    #
+    # This arithmetic runs on a real (224, 224) tensor, large enough to trigger
+    # torch's multi-threaded OpenMP dispatch, so it needs the same guard as
+    # `to_model_input` itself for the same reason (see
+    # `ctp.openmp.single_threaded`'s docstring) — `to_model_input` has already
+    # returned by this point, restoring the thread count it found on entry, so this
+    # is not covered by the guard inside that function.
+    with single_threaded():
+        planes = [batch[0, c] * gaf.IMAGENET_STD[c] + gaf.IMAGENET_MEAN[c] for c in range(3)]
+        close_01 = torch.allclose(planes[0], planes[1], atol=1e-5)
+        close_02 = torch.allclose(planes[0], planes[2], atol=1e-5)
+    assert close_01
+    assert close_02
+
+
+def test_to_model_input_survives_in_a_subprocess_with_openmp_env_vars_unset():
+    # Regression test for the segfault described in `ctp.openmp.single_threaded`'s
+    # docstring: `F.interpolate(..., mode="bilinear")` in `to_model_input` crashes
+    # the process (exit 139) once xgboost's OpenMP runtime has claimed it, unless
+    # the torch work is scoped to a single thread. This has to run in a subprocess
+    # rather than call `to_model_input` directly: a segfault kills the pytest
+    # worker outright, so an in-process assertion could never observe the failure
+    # as a normal test failure. The env vars are unset explicitly so this test does
+    # not depend on (and cannot be fooled by) anything set in the calling shell or
+    # in `conftest.py`.
+    script = (
+        "import ctp\n"
+        "from ctp.features.gaf import to_model_input, MOSAIC_SIZE\n"
+        "import numpy as np\n"
+        "batch = to_model_input(np.random.rand(2, MOSAIC_SIZE, MOSAIC_SIZE).astype('float32'))\n"
+        "print(tuple(batch.shape))\n"
+    )
+
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"}
+    }
+
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.returncode == 0, (
+        f"exit code {result.returncode} (139 == segfault); "
+        f"stdout={result.stdout!r} stderr={result.stderr!r}"
+    )
 
 
 def test_a_constant_series_is_rejected_rather_than_silently_encoded():

@@ -19,6 +19,7 @@ import torch.nn.functional as F
 from pyts.image import GramianAngularField
 
 from ctp.data.chemsense import CHANNELS
+from ctp.openmp import single_threaded
 
 GAF_IMAGE_SIZE = 80          # equals the number of timesteps: no resampling
 MOSAIC_GRID = 4              # 4x4 cells holds 15 channels with one cell to spare
@@ -87,17 +88,25 @@ def to_model_input(mosaics: np.ndarray) -> torch.Tensor:
     rather than an invented colour mapping keeps the RGB axis free of meaning; the
     per-plane ImageNet statistics are still applied, because those are the statistics
     the pretrained stem's first convolution expects.
+
+    The torch work below runs inside `single_threaded()`: `F.interpolate(...,
+    mode="bilinear")` is a multi-threaded torch kernel dispatch, and this process
+    imports xgboost before torch (see `ctp.openmp.single_threaded`'s docstring),
+    which makes any such dispatch segfault unless scoped to a single thread.
     """
     images = torch.as_tensor(np.asarray(mosaics, dtype=np.float32))
     if images.ndim != 3:
         raise ValueError(f"expected (n_samples, height, width), got {tuple(images.shape)}")
 
-    images = images.unsqueeze(1)  # (n, 1, H, W)
-    images = F.interpolate(
-        images, size=(MODEL_INPUT_SIZE, MODEL_INPUT_SIZE), mode="bilinear", align_corners=False
-    )
-    images = images.repeat(1, 3, 1, 1)
+    with single_threaded():
+        images = images.unsqueeze(1)  # (n, 1, H, W)
+        images = F.interpolate(
+            images, size=(MODEL_INPUT_SIZE, MODEL_INPUT_SIZE), mode="bilinear", align_corners=False
+        )
+        images = images.repeat(1, 3, 1, 1)
 
-    mean = torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1)
-    std = torch.tensor(IMAGENET_STD).view(1, 3, 1, 1)
-    return (images - mean) / std
+        mean = torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1)
+        std = torch.tensor(IMAGENET_STD).view(1, 3, 1, 1)
+        result = (images - mean) / std
+
+    return result
