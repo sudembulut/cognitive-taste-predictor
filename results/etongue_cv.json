@@ -10,10 +10,15 @@
     "Valpolicella2018"
   ],
   "comparison": {
+    "ceiling_effect_present": true,
     "distinguishable": true,
+    "fold_std_by_method": {
+      "gaf_cnn": 0.041029827101977175,
+      "summary_rf": 0.0
+    },
     "gap_cnn_minus_baseline": -0.04952380952380975,
-    "gap_in_pooled_std": 2.414039396301685,
-    "pooled_fold_std": 0.020514913550988587
+    "gap_in_pooled_std": 1.706983627176401,
+    "pooled_fold_std": 0.029012468974719652
   },
   "methods": {
     "gaf_cnn": {

@@ -1188,7 +1188,13 @@ def run_cross_validation() -> dict:
     baseline = _summarise(baseline_results)
 
     gap = cnn["macro_f1_mean"] - baseline["macro_f1_mean"]
-    pooled_std = float(np.mean([cnn["macro_f1_std"], baseline["macro_f1_std"]]))
+    # Root-mean-square, not the mean of the two SDs: standard deviations do not
+    # average, variances pool. The two agree only when the SDs are equal and diverge
+    # most when one is zero — which is exactly what this dataset produces. Note also
+    # that a method scoring 1.000 on every fold has a zero spread as a CEILING
+    # artifact, not as evidence of a zero noise floor; the comparison block flags that
+    # so notebook 05 can caveat it rather than quoting the ratio bare.
+    pooled_std = float(np.sqrt(np.mean([cnn["macro_f1_std"] ** 2, baseline["macro_f1_std"] ** 2])))
     payload = {
         "n_samples": int(X.shape[0]),
         "n_folds": N_FOLDS,
@@ -1426,6 +1432,7 @@ plt.tight_layout(); plt.show()
 Write the verdict as a markdown cell, in this order:
 
 - which method scored higher, by how much, and whether the gap exceeds the pooled fold-to-fold standard deviation — if it does not, say the two are **not distinguishable on 68 samples** and stop there;
+- if `comparison` flags a method as sitting at the ceiling (mean macro-F1 1.000 with zero fold spread), say so plainly next to the ratio rather than quoting the ratio bare: a score pinned at the maximum cannot fluctuate upward, so its zero spread is a ceiling artifact and not evidence of a zero noise floor. Report each method's own fold spread alongside the pooled figure so the reader can see what went into it;
 - where both sit relative to the 1/7 chance level, since a method can lose the comparison and still be far better than guessing, or win it and still be near chance;
 - the honest limits: 68 samples, ~14 per test fold, ~2 per class, so a single misclassified sample moves a fold's macro-F1 by a visible amount;
 - if GAF+CNN did **not** beat the baseline, say so in the first sentence. Five summary statistics per channel beating a pretrained CNN is a real and reportable outcome on a dataset this size, and it is the reason the baseline was mandatory.
@@ -1523,6 +1530,8 @@ Both counts must be 0 and the test suite must pass.
 - [ ] `results/etongue_cv.json` is committed, with per-fold metrics for **both** methods on identical folds, plus the chance level and the gap analysis
 - [ ] Both methods are reported as a mean with a spread over 5 folds, never as a single number
 - [ ] The comparison states whether the CNN-versus-baseline gap exceeds the pooled fold-to-fold standard deviation, and the notebook reports the answer even when it is unfavourable to the CNN
+- [ ] The pooled spread is a root-mean-square of the two methods' fold standard deviations, never their arithmetic mean, and each method's own spread is reported alongside it
+- [ ] If either method sits at the ceiling (mean macro-F1 1.000, zero fold spread), the JSON flags it and notebook 05 states that its zero spread is a ceiling artifact rather than a measured noise floor
 - [ ] Both methods are placed against the 1/7 chance level
 - [ ] If the baseline scores at or near a perfect 1.000 — which the calibration run expects — notebook 05 carries the feature-ablation ladder and the "separable by this instrument on this day" caveat, so a perfect score is never presented bare
 - [ ] The resize cost from 320×320 to 224×224 is computed and reported in notebook 05, not passed over

@@ -39,6 +39,40 @@ def _summarise(fold_results: list[dict]) -> dict:
     }
 
 
+def _compare_methods(cnn: dict, baseline: dict) -> dict:
+    """Compare two method summaries produced by `_summarise` on identical folds.
+
+    The pooled spread is a root-mean-square of the two fold-to-fold standard
+    deviations, not their mean: variances add, not SDs, and mean-of-SDs only
+    matches RMS when the two SDs are equal. It diverges most exactly when one
+    method's spread collapses to zero, as summary_rf's does here - averaging
+    would quietly halve the only real spread and inflate the gap ratio.
+
+    summary_rf's zero spread is itself suspect: it comes from scoring macro-F1
+    1.0 (the ceiling) on every fold, so it cannot be evidence of a genuinely
+    zero noise floor - a ceiling-pinned score has nowhere to fluctuate but
+    down. `ceiling_effect_present` surfaces that so a reader (or a later
+    caveat) doesn't have to trust the pooled figure blind.
+    """
+    gap = cnn["macro_f1_mean"] - baseline["macro_f1_mean"]
+    pooled_std = float(np.sqrt(np.mean([cnn["macro_f1_std"] ** 2, baseline["macro_f1_std"] ** 2])))
+    ceiling_effect_present = bool(
+        (cnn["macro_f1_mean"] == 1.0 and cnn["macro_f1_std"] == 0.0)
+        or (baseline["macro_f1_mean"] == 1.0 and baseline["macro_f1_std"] == 0.0)
+    )
+    return {
+        "gap_cnn_minus_baseline": gap,
+        "pooled_fold_std": pooled_std,
+        "fold_std_by_method": {
+            "gaf_cnn": cnn["macro_f1_std"],
+            "summary_rf": baseline["macro_f1_std"],
+        },
+        "gap_in_pooled_std": float(abs(gap) / pooled_std) if pooled_std > 0 else None,
+        "distinguishable": bool(pooled_std > 0 and abs(gap) > pooled_std),
+        "ceiling_effect_present": ceiling_effect_present,
+    }
+
+
 def run_cross_validation() -> dict:
     set_seed()
 
@@ -99,8 +133,7 @@ def run_cross_validation() -> dict:
     cnn = _summarise(cnn_results)
     baseline = _summarise(baseline_results)
 
-    gap = cnn["macro_f1_mean"] - baseline["macro_f1_mean"]
-    pooled_std = float(np.mean([cnn["macro_f1_std"], baseline["macro_f1_std"]]))
+    comparison = _compare_methods(cnn, baseline)
     payload = {
         "n_samples": int(X.shape[0]),
         "n_folds": N_FOLDS,
@@ -108,19 +141,23 @@ def run_cross_validation() -> dict:
         "sample_ids": sample_ids,
         "chance_level_macro_f1": 1.0 / len(WINE_CLASSES),
         "methods": {"gaf_cnn": cnn, "summary_rf": baseline},
-        "comparison": {
-            "gap_cnn_minus_baseline": gap,
-            "pooled_fold_std": pooled_std,
-            "gap_in_pooled_std": float(abs(gap) / pooled_std) if pooled_std > 0 else None,
-            "distinguishable": bool(pooled_std > 0 and abs(gap) > pooled_std),
-        },
+        "comparison": comparison,
     }
 
     print()
     print(f"GAF+CNN  macro-F1 {cnn['macro_f1_mean']:.3f} +/- {cnn['macro_f1_std']:.3f}")
     print(f"baseline macro-F1 {baseline['macro_f1_mean']:.3f} +/- {baseline['macro_f1_std']:.3f}")
-    print(f"gap {gap:+.3f}, pooled fold sd {pooled_std:.3f} -> "
-          f"{'distinguishable' if payload['comparison']['distinguishable'] else 'NOT distinguishable'}")
+    print(f"gap {comparison['gap_cnn_minus_baseline']:+.3f}, pooled fold sd (RMS) "
+          f"{comparison['pooled_fold_std']:.3f} -> "
+          f"{'distinguishable' if comparison['distinguishable'] else 'NOT distinguishable'}")
+    if comparison["gap_in_pooled_std"] is not None:
+        print(f"gap is {comparison['gap_in_pooled_std']:.2f}x the pooled fold sd")
+    if comparison["ceiling_effect_present"]:
+        print("caveat: one method sits at the macro-F1 ceiling (1.000) with zero "
+              "measured spread on this run - that zero is a ceiling artifact, not "
+              "evidence of a genuinely noise-free method, so the pooled sd above "
+              "understates the true denominator and the ratio should not be read "
+              "with more confidence than that.")
     print(f"chance-level macro-F1 for {len(WINE_CLASSES)} balanced classes: "
           f"{payload['chance_level_macro_f1']:.3f}")
 
