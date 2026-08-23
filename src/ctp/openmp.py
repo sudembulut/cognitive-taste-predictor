@@ -31,13 +31,33 @@ def single_threaded():
     `optimizer.step()` (Adam's own elementwise parameter update), the post-forward
     `F.softmax` call in `predict`, and `copy.deepcopy(model.state_dict())` /
     `model.load_state_dict(...)` in `fit` (plain tensor copies, not AttentiveFP
-    internals). So the real trigger is any multi-threaded torch kernel dispatch,
-    of any kind, once xgboost's OpenMP has loaded — not something specific to this
-    one model's forward pass. That is why `train_one_epoch` wraps its whole
-    per-batch body, `predict` wraps forward through `F.softmax`, and `fit` wraps
-    its whole checkpoint/loop body (which is otherwise just calls into the
-    already-wrapped `train_one_epoch`/`predict`, plus the deepcopy/load_state_dict
-    calls) — not just the bare model call in each.
+    internals). So the trigger is not specific to this one model's forward pass —
+    it is any torch kernel dispatch *large enough to actually go parallel* (i.e.
+    one that exceeds torch's internal parallel grain size) once xgboost's OpenMP
+    has loaded. A dispatch small enough that torch would run it on a single thread
+    anyway never reaches the conflicting runtime and does not crash — small is
+    safe, but "small" is a real, measurable threshold, not a synonym for "any
+    torch call in this package".
+
+    Measured landmarks (thresholds are dataset- and hardware-dependent, so treat
+    these as illustrative, not universal constants): a ResNet18 stem forward and a
+    320x320 `F.interpolate(..., mode="bilinear")` call (both in
+    `ctp.models.etongue_cnn` / `ctp.features.gaf`) always cross it. For a 14-atom
+    molecule's AttentiveFP forward pass (`ctp.models.attention.atom_attention`),
+    `hidden_channels=64` and `128` do not cross it (exit 0 every time, repeated
+    runs), while `192` and above reliably do (exit 139, repeated runs) — the exact
+    crossover will shift with core count and torch version, which is why
+    `atom_attention`, `forward_with_attention`, and `gnn.build_model` are all
+    scoped even though the last of those did not reproduce a crash on every
+    machine tested (construction alone dispatches many small per-parameter init
+    ops rather than one large batched op, so it is comparatively hard to push
+    across the grain size — it is guarded for parity with the other sites, not
+    because every environment can independently prove it needs to be). That is
+    why `train_one_epoch` wraps its whole per-batch body, `predict` wraps forward
+    through `F.softmax`, and `fit` wraps its whole checkpoint/loop body (which is
+    otherwise just calls into the already-wrapped `train_one_epoch`/`predict`,
+    plus the deepcopy/load_state_dict calls) — not just the bare model call in
+    each.
 
     Restricting torch to a single thread avoids the crash, but unlike the other
     two guards it is not free: measured on this dataset, an epoch takes 0.55 s

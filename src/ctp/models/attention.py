@@ -29,6 +29,7 @@ from torch_geometric.data import Data
 from torch_geometric.nn import global_add_pool
 
 from ctp.models.gnn import DEVICE
+from ctp.openmp import single_threaded
 
 
 def forward_with_attention(
@@ -39,39 +40,52 @@ def forward_with_attention(
     Mirrors `torch_geometric.nn.models.AttentiveFP.forward` (PyG 2.8.0). The
     accompanying test asserts the logits match the official implementation, so a
     library change surfaces as a test failure rather than as wrong pictures.
+
+    This is a manually inlined AttentiveFP forward pass, so — like the single
+    `model(...)` call it mirrors elsewhere in this project — it is itself the
+    multi-threaded torch kernel dispatch and a crash site under this project's
+    OpenMP conflict (see `ctp.openmp.single_threaded`'s docstring), hence the
+    whole computation below is scoped, not just some piece of it.
     """
-    x = F.leaky_relu_(model.lin1(x))
+    with single_threaded():
+        x = F.leaky_relu_(model.lin1(x))
 
-    h = F.elu_(model.gate_conv(x, edge_index, edge_attr))
-    h = F.dropout(h, p=model.dropout, training=model.training)
-    x = model.gru(h, x).relu_()
-
-    for conv, gru in zip(model.atom_convs, model.atom_grus):
-        h = F.elu(conv(x, edge_index))
+        h = F.elu_(model.gate_conv(x, edge_index, edge_attr))
         h = F.dropout(h, p=model.dropout, training=model.training)
-        x = gru(h, x).relu()
+        x = model.gru(h, x).relu_()
 
-    # Molecule readout: one edge from each atom to the molecule it belongs to.
-    row = torch.arange(batch.size(0), device=batch.device)
-    readout_edge_index = torch.stack([row, batch], dim=0)
+        for conv, gru in zip(model.atom_convs, model.atom_grus):
+            h = F.elu(conv(x, edge_index))
+            h = F.dropout(h, p=model.dropout, training=model.training)
+            x = gru(h, x).relu()
 
-    out = global_add_pool(x, batch).relu_()
-    attentions: list[Tensor] = []
-    for _ in range(model.num_timesteps):
-        h, (_, alpha) = model.mol_conv(
-            (x, out), readout_edge_index, return_attention_weights=True
-        )
-        attentions.append(alpha)
-        h = F.dropout(F.elu_(h), p=model.dropout, training=model.training)
-        out = model.mol_gru(h, out).relu_()
+        # Molecule readout: one edge from each atom to the molecule it belongs to.
+        row = torch.arange(batch.size(0), device=batch.device)
+        readout_edge_index = torch.stack([row, batch], dim=0)
 
-    out = F.dropout(out, p=model.dropout, training=model.training)
-    return model.lin2(out), attentions
+        out = global_add_pool(x, batch).relu_()
+        attentions: list[Tensor] = []
+        for _ in range(model.num_timesteps):
+            h, (_, alpha) = model.mol_conv(
+                (x, out), readout_edge_index, return_attention_weights=True
+            )
+            attentions.append(alpha)
+            h = F.dropout(F.elu_(h), p=model.dropout, training=model.training)
+            out = model.mol_gru(h, out).relu_()
+
+        out = F.dropout(out, p=model.dropout, training=model.training)
+        return model.lin2(out), attentions
 
 
 @torch.no_grad()
 def atom_attention(model, data: Data, device: str = DEVICE) -> np.ndarray:
-    """Per-atom attention for a single molecule, averaged over readout timesteps."""
+    """Per-atom attention for a single molecule, averaged over readout timesteps.
+
+    `forward_with_attention` scopes its own forward pass, but the reduction below
+    (`torch.stack`/`.mean`) is itself torch work run after that call returns, so it
+    needs the same guard for the same reason (see `ctp.openmp.single_threaded`'s
+    docstring).
+    """
     model = model.to(device).eval()
 
     x = data.x.to(device)
@@ -79,10 +93,13 @@ def atom_attention(model, data: Data, device: str = DEVICE) -> np.ndarray:
     edge_attr = data.edge_attr.to(device)
     batch = torch.zeros(x.shape[0], dtype=torch.int64, device=device)
 
+    # `forward_with_attention` scopes its own forward pass, so it is not re-wrapped
+    # here.
     _, attentions = forward_with_attention(model, x, edge_index, edge_attr, batch)
 
-    stacked = torch.stack([alpha.view(-1) for alpha in attentions])
-    scores = stacked.mean(dim=0).cpu().numpy()
+    with single_threaded():
+        stacked = torch.stack([alpha.view(-1) for alpha in attentions])
+        scores = stacked.mean(dim=0).cpu().numpy()
 
     total = scores.sum()
     if total <= 0:

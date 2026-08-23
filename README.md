@@ -153,6 +153,18 @@ torch` before they import anything from `ctp`. If you write code that imports bo
 `xgboost` and `torch` directly without going through `ctp`, the rule is still:
 `import xgboost` before `import torch`.
 
+Getting the import order right avoids the segfault on `xgboost.fit()`, but once
+xgboost's OpenMP runtime has won that race, it creates a second one: a torch kernel
+dispatch large enough to actually run in parallel (an AttentiveFP forward pass, a
+frozen ResNet18 forward pass, a bilinear image resize, and similar) will itself
+segfault. The fix is `ctp.openmp.single_threaded`, a context manager that forces
+torch to a single thread for the scope of the call. `ctp/models/gnn.py`,
+`ctp/models/attention.py`, `ctp/models/etongue_cnn.py`, and `ctp/features/gaf.py`
+already wrap every such dispatch site. If you add new torch code that runs a real
+forward/backward pass, an optimizer step, or similarly sized tensor work, wrap it in
+`with single_threaded():` too — see that function's docstring for the measured
+crash landmarks and the reasoning.
+
 ## Layout
 
 - `notebooks/` — the narrative, run in numbered order:

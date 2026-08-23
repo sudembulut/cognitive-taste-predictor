@@ -41,15 +41,16 @@ def build_model(
 ) -> AttentiveFP:
     """Construct AttentiveFP with reproducible initial weights."""
     torch.manual_seed(seed)
-    return AttentiveFP(
-        in_channels=node_dim,
-        hidden_channels=hidden_channels,
-        out_channels=n_classes,
-        edge_dim=edge_dim,
-        num_layers=num_layers,
-        num_timesteps=num_timesteps,
-        dropout=dropout,
-    )
+    with _single_threaded():
+        return AttentiveFP(
+            in_channels=node_dim,
+            hidden_channels=hidden_channels,
+            out_channels=n_classes,
+            edge_dim=edge_dim,
+            num_layers=num_layers,
+            num_timesteps=num_timesteps,
+            dropout=dropout,
+        )
 
 
 def class_weights(dataset: Sequence[Data], n_classes: int = len(TASTE_CLASSES)) -> torch.Tensor:
@@ -84,7 +85,7 @@ def train_one_epoch(model, loader: DataLoader, optimizer, weights: torch.Tensor,
             # Adam's own elementwise parameter update also dispatches multi-threaded
             # kernels and segfaults under the same OpenMP conflict if left outside
             # this scope — confirmed empirically, not just the AttentiveFP forward
-            # pass. See the `_single_threaded` docstring above.
+            # pass. See `ctp.openmp.single_threaded`'s docstring.
             optimizer.step()
 
         total += loss.item() * batch.num_graphs
@@ -104,7 +105,7 @@ def predict(model, loader: DataLoader, device: str = DEVICE) -> tuple[np.ndarray
         batch = batch.to(device)
         with _single_threaded():
             out = model(batch.x, batch.edge_index, batch.edge_attr, batch.batch)
-            # F.softmax itself is a crash site (see the `_single_threaded`
+            # F.softmax itself is a crash site (see `ctp.openmp.single_threaded`'s
             # docstring), so it must stay inside this scope, not just the model call.
             proba = F.softmax(out, dim=1)
         probabilities.append(proba.cpu().numpy())
@@ -143,10 +144,10 @@ def fit(
 
     # `copy.deepcopy(model.state_dict())` and `model.load_state_dict(...)` are
     # ordinary tensor-copy ops, not AttentiveFP internals, but they crash here too
-    # when left outside `_single_threaded()` — see that function's docstring. The
-    # whole checkpoint/loop body is wrapped for that reason, not just the model
-    # calls inside `train_one_epoch`/`predict` (which also wrap themselves, so
-    # calling them standalone outside `fit` is safe too).
+    # when left outside `_single_threaded()` — see `ctp.openmp.single_threaded`'s
+    # docstring. The whole checkpoint/loop body is wrapped for that reason, not
+    # just the model calls inside `train_one_epoch`/`predict` (which also wrap
+    # themselves, so calling them standalone outside `fit` is safe too).
     with _single_threaded():
         best_state = copy.deepcopy(model.state_dict())
 
