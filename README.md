@@ -94,6 +94,34 @@ enantiomers**, whatever its architecture. Taste is stereospecific;
 the exact per-class, per-fold prevalence numbers behind the scaffold split's
 non-stratified class shift referenced above.
 
+### Method 3: an electronic tongue, for when you don't know the formula
+
+Methods 1 and 2 both start from a SMILES string. Method 3 doesn't have one: it
+classifies 68 red-wine samples from 15-channel electronic-tongue voltage traces,
+using a Gramian Angular Field image encoding fed to a frozen ImageNet-pretrained
+ResNet18 with a linear head, cross-validated against a summary-statistics Random
+Forest baseline on identical folds.
+
+<!-- Generated from results/etongue_cv.json by notebooks/05_etongue_gaf_cnn.ipynb, Section 5. Do not edit by hand. -->
+| method                |   macro_f1_mean |   macro_f1_std |
+|:----------------------|----------------:|---------------:|
+| GAF + frozen ResNet18 |            0.95 |          0.041 |
+| summary stats + RF    |            1    |          0     |
+
+**The pretrained CNN did not beat the summary-statistics baseline**, and the
+0.050 gap exceeds the pooled fold-to-fold standard deviation (0.029) by 1.7×. The
+baseline's zero spread sits at the ceiling (macro-F1's maximum value of 1.000)
+and is a ceiling artefact, not evidence of a zero noise floor — `notebooks/
+05_etongue_gaf_cnn.ipynb` Section 5 works through that distinction, and Section 6
+carries the mandatory feature-ablation ladder that rules out a data leak behind
+the baseline's perfect score. Both methods are far above the 1-in-7 chance level
+of 0.143.
+
+**Method 3 is not comparable to methods 1 and 2** and is not placed in the table
+above: different data (wine samples, not molecules) and a different task
+(identify the wine, not the taste class). It answers a question the other two
+methods can't: what do you do when you don't know the sample's chemical formula.
+
 ## Setup
 
 ```bash
@@ -106,6 +134,7 @@ make features
 make train
 make graphs
 make train-gnn
+make etongue
 make validate
 make test
 ```
@@ -124,7 +153,8 @@ torch` before they import anything from `ctp`. If you write code that imports bo
 
 - `notebooks/` — the narrative, run in numbered order:
   `01` data and EDA, `02` featurization, `03` classical models and SHAP,
-  `04` AttentiveFP on graphs, `06` method 1 versus method 2
+  `04` AttentiveFP on graphs, `05` electronic tongue (GAF + CNN), `06` method 1
+  versus method 2
 - `src/ctp/` — every reusable piece of logic, imported by the notebooks
 - `data/splits/` — committed train/val/test assignments, so results reproduce exactly
 - `results/` — metrics as JSON; the tables above are generated from these files
