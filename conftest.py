@@ -22,4 +22,14 @@
 # which we don't want to depend on. Importing xgboost here, before any test
 # module is collected, guarantees XGBoost's OpenMP runtime always wins the
 # race, regardless of which test files import torch.
+#
+# Additionally, on macOS with Apple Silicon, PyTorch's bilinear interpolation
+# in F.interpolate can cause segfaults due to multithreaded OpenMP operations.
+# Limiting OpenMP threads to 1 avoids this issue.
+import os
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+
 import xgboost  # noqa: F401  (import order side effect only; see comment above)
