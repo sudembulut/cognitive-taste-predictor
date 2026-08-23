@@ -38,18 +38,23 @@ a headline metric anywhere in this project; per-class F1 with support is
 reported alongside macro-F1 wherever a single number would hide a minority
 class, per `notebooks/03`'s Section 3.
 
-<!-- Generated from results/*.json by notebooks/03_classic_ml_and_shap.ipynb, Section 7. Do not edit by hand. -->
-|                        |   random |   scaffold |    gap |
-|:-----------------------|---------:|-----------:|-------:|
-| ('maccs', 'logreg')   |    0.603 |      0.617 | -0.014 |
-| ('maccs', 'rf')       |    0.679 |      0.729 | -0.051 |
-| ('maccs', 'xgb')      |    0.645 |      0.724 | -0.078 |
-| ('mordred', 'logreg') |    0.615 |      0.603 |  0.012 |
-| ('mordred', 'rf')     |    0.651 |      0.656 | -0.005 |
-| ('mordred', 'xgb')    |    0.658 |      0.687 | -0.029 |
-| ('morgan', 'logreg')  |    0.62  |      0.628 | -0.008 |
-| ('morgan', 'rf')      |    0.632 |      0.683 | -0.051 |
-| ('morgan', 'xgb')     |    0.653 |      0.674 | -0.021 |
+<!-- Generated from results/*.json by notebooks/06_model_comparison.ipynb, Section 5. Do not edit by hand. -->
+|                                 |   random |   scaffold |
+|:--------------------------------|---------:|-----------:|
+| ('GNN', 'AttentiveFP')          |    0.636 |      0.635 |
+| ('classical', 'maccs+logreg')   |    0.603 |      0.617 |
+| ('classical', 'maccs+rf')       |    0.679 |      0.729 |
+| ('classical', 'maccs+xgb')      |    0.645 |      0.724 |
+| ('classical', 'mordred+logreg') |    0.615 |      0.603 |
+| ('classical', 'mordred+rf')     |    0.651 |      0.656 |
+| ('classical', 'mordred+xgb')    |    0.658 |      0.687 |
+| ('classical', 'morgan+logreg')  |    0.62  |      0.628 |
+| ('classical', 'morgan+rf')      |    0.632 |      0.683 |
+| ('classical', 'morgan+xgb')     |    0.653 |      0.674 |
+
+The `AttentiveFP` row is a mean over five seeds (0.636 ± 0.007 random, 0.635 ± 0.036
+scaffold); every classical row is a single run. `notebooks/06_model_comparison.ipynb`
+works through what that asymmetry does to the comparison.
 
 Best combination overall: `maccs__rf`, macro-F1 0.679 (random split) / 0.729
 (scaffold split). `notebooks/03_classic_ml_and_shap.ipynb` also covers:
@@ -66,6 +71,25 @@ Best combination overall: `maccs__rf`, macro-F1 0.679 (random split) / 0.729
   with the SHAP story (it does, on the coarse aromatic/polar split, though
   neither representation's single top feature is a simple textbook one).
 
+### Method 2: does the molecular graph beat the fingerprint?
+
+No. AttentiveFP on molecular graphs scores below `maccs+rf` on both splits, and on
+both the gap is larger than the GNN's own seed-to-seed spread — −0.043 against a
+spread of 0.007 on the random split, −0.095 against 0.036 on the scaffold split. The
+classical model wins all five classes on both splits, ten out of ten comparisons.
+
+Both asymmetries in the comparison favour the GNN and neither rescues it: its number
+is a five-seed mean where the classical figures are single runs, and its
+hyperparameters were selected on the validation fold where the classical models'
+were hardcoded and never tuned. A graph network failing to beat a random forest on
+2289 molecules is an ordinary outcome at this dataset size, not a bug.
+
+**A ceiling on every number above.** ChemTastesDB carries no stereochemistry — zero
+of its 2944 SMILES contain `@`, `/`, or `\` — so the `chirality` and `stereo`
+features are constant columns and **no model in this project can distinguish
+enantiomers**, whatever its architecture. Taste is stereospecific;
+`notebooks/04_gnn_attentivefp.ipynb` Section 2 works through what that rules out.
+
 `data/splits/README.md` documents both split strategies in detail, including
 the exact per-class, per-fold prevalence numbers behind the scaffold split's
 non-stratified class shift referenced above.
@@ -80,6 +104,8 @@ make clean-data
 make splits
 make features
 make train
+make graphs
+make train-gnn
 make validate
 make test
 ```
@@ -96,7 +122,9 @@ torch` before they import anything from `ctp`. If you write code that imports bo
 
 ## Layout
 
-- `notebooks/` — the narrative, run in numbered order
+- `notebooks/` — the narrative, run in numbered order:
+  `01` data and EDA, `02` featurization, `03` classical models and SHAP,
+  `04` AttentiveFP on graphs, `06` method 1 versus method 2
 - `src/ctp/` — every reusable piece of logic, imported by the notebooks
 - `data/splits/` — committed train/val/test assignments, so results reproduce exactly
 - `results/` — metrics as JSON; the tables above are generated from these files
