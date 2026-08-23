@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+
 import numpy as np
 import pytest
 import torch
@@ -89,3 +93,56 @@ def test_predict_proba_returns_normalised_rows():
     assert proba.shape == (4, len(WINE_CLASSES))
     assert (proba >= 0).all()
     assert np.allclose(proba.sum(axis=1), 1.0)
+
+
+def test_embed_fit_head_and_predict_proba_survive_in_a_subprocess_with_openmp_env_vars_unset():
+    # Regression test for the segfault described in `ctp.openmp.single_threaded`'s
+    # docstring, mirroring
+    # `test_to_model_input_survives_in_a_subprocess_with_openmp_env_vars_unset` in
+    # `tests/features/test_gaf.py` for this module's four guard sites:
+    # `build_backbone`, `embed`'s backbone forward pass, `fit_head`'s per-epoch
+    # loop, and `predict_proba`. This has to run in a subprocess rather than call
+    # these functions directly: a segfault kills the pytest worker outright, so an
+    # in-process assertion could never observe the failure as a normal test
+    # failure. The env vars are unset explicitly so this test does not depend on
+    # (and cannot be fooled by) anything set in the calling shell or in
+    # `conftest.py`.
+    #
+    # The script prints a marker after each stage so that, if it does segfault, the
+    # assertion message below shows how far it got before dying — `embed` alone
+    # already covers `build_backbone` plus its own forward-pass guard, so this one
+    # script exercises all four sites without four separate torch/resnet18
+    # startups.
+    script = (
+        "import ctp\n"
+        "import numpy as np\n"
+        "from ctp.models.etongue_cnn import build_head, embed, fit_head, predict_proba\n"
+        "mosaics = np.random.default_rng(0).uniform(-1.0, 1.0, size=(3, 320, 320)).astype('float32')\n"
+        "embeddings = embed(mosaics)\n"
+        "print('embed ok', tuple(embeddings.shape))\n"
+        "head = build_head()\n"
+        "codes = np.array([0, 1, 2])\n"
+        "fit_head(head, embeddings, codes, max_epochs=2)\n"
+        "print('fit_head ok')\n"
+        "proba = predict_proba(head, embeddings)\n"
+        "print('predict_proba ok', tuple(proba.shape))\n"
+    )
+
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"}
+    }
+
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    assert result.returncode == 0, (
+        f"exit code {result.returncode} (139 == segfault); "
+        f"stdout={result.stdout!r} stderr={result.stderr!r}"
+    )
