@@ -9,6 +9,16 @@ from ctp.persistence import CLASSIC_CHECKPOINT, GNN_CHECKPOINT, MissingArtefactE
 CAFFEINE = "Cn1cnc2c1c(=O)n(C)c(=O)n2C"
 SUCRALOSE = "OCC1OC(OC2(CCl)OC(CCl)C(O)C2O)C(O)C(O)C1Cl"
 
+# ChemTastesDB id 0526, "Acesulfame K". Its raw "canonical SMILES" column carries the
+# potassium counter-ion as a separate fragment; found by loading the raw spreadsheet
+# via ctp.data.chemtastes.RAW_FILENAME/RAW_SHEET and checking which training-fold rows
+# have a multi-fragment ("." containing) raw SMILES. The training table's
+# smiles_canonical for this row is the desalted anion, "CC1=CC(=O)[N-]S(=O)(=O)O1" —
+# the same string ctp.data.chemtastes.largest_fragment_smiles produces from the raw
+# form, and lands in the random split's TRAINING fold.
+ACESULFAME_K_SALT = "[K+].CC1=CC(=O)[N-]S(=O)(=O)O1"
+ACESULFAME_K_DESALTED = "CC1=CC(=O)[N-]S(=O)(=O)O1"
+
 requires_artefacts = pytest.mark.skipif(
     not (
         (MODELS_DIR / CLASSIC_CHECKPOINT).is_file()
@@ -30,11 +40,36 @@ def test_canonical_smiles_rejects_nonsense_rather_than_returning_something():
         inference.canonical_smiles("not-a-molecule")
 
 
+def test_canonical_smiles_strips_a_counter_ion_like_the_training_pipeline_does():
+    # Acesulfame K's raw SMILES carries a potassium counter-ion as a second fragment;
+    # the training pipeline's largest_fragment_smiles strips it, and canonical_smiles
+    # must match that behaviour exactly so the two strings are comparable.
+    assert inference.canonical_smiles(ACESULFAME_K_SALT) == ACESULFAME_K_DESALTED
+
+
+def test_canonical_smiles_leaves_a_plain_molecule_unaffected():
+    # A molecule with no counter-ion to strip must canonicalise the same as before:
+    # the desalting step is a no-op for single-fragment input.
+    assert inference.canonical_smiles(CAFFEINE) == inference.canonical_smiles(CAFFEINE)
+    assert "." not in inference.canonical_smiles(CAFFEINE)
+    assert inference.canonical_smiles("C1=CC=CC=C1") == inference.canonical_smiles("c1ccccc1")
+
+
 def test_missing_checkpoints_raise_an_error_that_names_the_fix(tmp_path):
     with pytest.raises(MissingArtefactError) as excinfo:
         inference.TastePredictor.load(models_dir=tmp_path)
 
     assert "make checkpoints" in str(excinfo.value)
+
+
+@requires_artefacts
+def test_missing_splits_file_raises_an_error_that_names_the_fix(tmp_path):
+    # Real checkpoints, vocabulary, and tastants.parquet are needed to reach the
+    # splits check at all; only the splits directory is swapped for an empty one.
+    with pytest.raises(MissingArtefactError) as excinfo:
+        inference.TastePredictor.load(splits_dir=tmp_path)
+
+    assert "make splits" in str(excinfo.value)
 
 
 @requires_artefacts
@@ -96,6 +131,20 @@ def test_a_held_out_molecule_is_not_reported_as_training_data():
     predictor = inference.TastePredictor.load()
 
     assert predictor.training_molecule_name(CAFFEINE) is None
+
+
+@requires_artefacts
+def test_a_salt_form_paste_of_a_training_molecule_is_reported_as_such():
+    # Acesulfame K (ChemTastesDB id 0526) is in the random split's TRAINING fold,
+    # stored desalted as "CC1=CC(=O)[N-]S(=O)(=O)O1" under the name "Acesulfame K". A
+    # user pasting the salt form straight from a source SMILES must still be
+    # recognised as that same training-fold molecule.
+    predictor = inference.TastePredictor.load()
+
+    name = predictor.training_molecule_name(ACESULFAME_K_SALT)
+
+    assert name is not None
+    assert "acesulfame" in name.lower()
 
 
 @requires_artefacts

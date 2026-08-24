@@ -17,10 +17,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from rdkit import Chem
 from torch_geometric.loader import DataLoader
 
 from ctp.config import MODELS_DIR, PROCESSED_DIR, SPLITS_DIR, TASTE_CLASSES
+from ctp.data.chemtastes import largest_fragment_smiles
 from ctp.features.fingerprints import maccs_keys
 from ctp.features.graphs import VOCABULARY_FILENAME, GraphVocabulary, encode_graph
 from ctp.models.gnn import predict as gnn_predict
@@ -34,16 +34,25 @@ DEMO_SPLIT = "random"
 
 
 def canonical_smiles(smiles: str) -> str:
-    """RDKit-canonical form of a SMILES string.
+    """RDKit-canonical form of a SMILES string, largest fragment only.
+
+    Applies the same `largest_fragment_smiles` normalisation the training pipeline
+    used to produce `smiles_canonical`, so the string returned here is directly
+    comparable to the training data and the structure that reaches the models is the
+    kind they were trained on. Multi-component input in ChemTastesDB is usually a
+    tastant paired with a counter-ion (sodium benzoate, potassium acesulfame); without
+    this step a salt-form paste of a training molecule would neither match its
+    training-fold entry nor look like the single-fragment structures the models saw
+    during training.
 
     Raises rather than returning None on unparseable input: a silent None here would
     become a confusing failure three layers up, and this project's cleaning pipeline
     made the same choice for the same reason.
     """
-    mol = Chem.MolFromSmiles(smiles)
-    if mol is None:
+    canonical = largest_fragment_smiles(smiles)
+    if canonical is None:
         raise ValueError(f"could not parse SMILES: {smiles!r}")
-    return Chem.MolToSmiles(mol)
+    return canonical
 
 
 @dataclass(frozen=True)
@@ -98,7 +107,12 @@ class TastePredictor:
         vocabulary = GraphVocabulary.load(vocabulary_path)
 
         tastants = pd.read_parquet(tastants_path)
-        split = load_split(splits_dir / f"{DEMO_SPLIT}.json")
+
+        splits_path = splits_dir / f"{DEMO_SPLIT}.json"
+        if not splits_path.is_file():
+            raise MissingArtefactError(splits_path, make_target="make splits")
+        split = load_split(splits_path)
+
         train = split_frame(tastants, split, "train")
         training_names = dict(zip(train["smiles_canonical"], train["name"]))
 
