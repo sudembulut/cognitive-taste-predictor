@@ -40,5 +40,9 @@ seaborn==0.13.2
 jupyterlab==4.6.3
 tabulate==0.10.0
 
+# Demo application
+# Resolves without moving the torch pin (verified 2026-08-24).
+streamlit==1.62.0
+
 # Testing
 pytest==9.1.1
