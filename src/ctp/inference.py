@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
+from rdkit import Chem
 from torch_geometric.loader import DataLoader
 
 from ctp.config import MODELS_DIR, PROCESSED_DIR, SPLITS_DIR, TASTE_CLASSES
@@ -34,7 +35,7 @@ DEMO_SPLIT = "random"
 
 
 def canonical_smiles(smiles: str) -> str:
-    """RDKit-canonical form of a SMILES string, largest fragment only.
+    """RDKit-canonical form of a SMILES string: largest fragment, stereochemistry removed.
 
     Applies the same `largest_fragment_smiles` normalisation the training pipeline
     used to produce `smiles_canonical`, so the string returned here is directly
@@ -45,6 +46,20 @@ def canonical_smiles(smiles: str) -> str:
     training-fold entry nor look like the single-fragment structures the models saw
     during training.
 
+    Stereochemistry is then stripped for the same two reasons, which is why it happens
+    here rather than in a separate lookup key. ChemTastesDB carries no stereochemistry
+    at all — 0 of its 2289 entries contain `@`, `/` or `\\` — while 973 of the 1601
+    training-fold molecules have at least one potential stereocentre. So a stereo-
+    annotated paste (PubChem's isomeric SMILES for sucralose, say) would never match
+    its own training row, and the training-fold warning would fire or stay silent
+    depending on a spelling the models cannot read. It would also hand the models a
+    structure of a kind they never saw: AttentiveFP's node features include a
+    chirality code, which for every training molecule was the unspecified one.
+    Flattening here keeps one string doing both jobs, so the lookup key and the
+    featurized structure cannot drift apart. The cost is that the structure drawn from
+    this string has no stereo bonds — which is the honest picture, since it is exactly
+    what both models are given.
+
     Raises rather than returning None on unparseable input: a silent None here would
     become a confusing failure three layers up, and this project's cleaning pipeline
     made the same choice for the same reason.
@@ -52,7 +67,18 @@ def canonical_smiles(smiles: str) -> str:
     canonical = largest_fragment_smiles(smiles)
     if canonical is None:
         raise ValueError(f"could not parse SMILES: {smiles!r}")
-    return canonical
+
+    # `largest_fragment_smiles` returns RDKit's own canonical output, so this re-parse
+    # cannot fail; the guard is here so a future change to that function cannot turn
+    # into an AttributeError on None.
+    mol = Chem.MolFromSmiles(canonical)
+    if mol is None:
+        raise ValueError(f"could not parse SMILES: {smiles!r}")
+    # Removes tetrahedral tags, double-bond stereo, and non-tetrahedral tags such as
+    # the square-planar `@SP1` alike, so the result is comparable to the flat training
+    # keys whatever the input spelled.
+    Chem.RemoveStereochemistry(mol)
+    return Chem.MolToSmiles(mol)
 
 
 @dataclass(frozen=True)
@@ -122,9 +148,14 @@ class TastePredictor:
         """The molecule's name if this exact structure was in the training fold.
 
         Comparison is on RDKit-canonical SMILES, so a differently-written spelling of
-        the same molecule is still recognised. Returns None for anything else — which
-        includes molecules from the val and test folds, since those were genuinely
-        not trained on.
+        the same molecule is still recognised — including a salt form or a stereo-
+        annotated one, both of which `canonical_smiles` normalises away. Returns None
+        for anything else — which includes molecules from the val and test folds, since
+        those were genuinely not trained on.
+
+        Stereo-insensitivity is deliberate: neither model can read a stereocentre, so a
+        warning that fired for one enantiomer and not the other would be reporting a
+        distinction the rest of the page correctly says these models cannot make.
         """
         return self._training_names.get(canonical_smiles(smiles))
 

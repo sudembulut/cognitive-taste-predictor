@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from rdkit import Chem
 
 from ctp import inference
 from ctp.config import PROCESSED_DIR, TASTE_CLASSES
@@ -8,6 +9,16 @@ from ctp.persistence import CLASSIC_CHECKPOINT, GNN_CHECKPOINT, MissingArtefactE
 
 CAFFEINE = "Cn1cnc2c1c(=O)n(C)c(=O)n2C"
 SUCRALOSE = "OCC1OC(OC2(CCl)OC(CCl)C(O)C2O)C(O)C(O)C1Cl"
+
+# A stereo-annotated spelling of that same training-fold row, derived from the data
+# rather than written by hand: sucralose's smiles_canonical was read out of
+# data/processed/tastants.parquet (random split, train fold, name
+# "4-1'-6'-Trichloro sucrose"), its nine unassigned stereocentres located with
+# Chem.FindMolChiralCenters(..., includeUnassigned=True), each tagged
+# CHI_TETRAHEDRAL_CW, and the result re-canonicalised. This is what a user pasting an
+# isomeric SMILES from PubChem hands the page: the same skeleton, annotated. Removing
+# the stereochemistry again returns SUCRALOSE exactly.
+SUCRALOSE_STEREO = "OC[C@H]1O[C@@H](O[C@@]2(CCl)O[C@@H](CCl)[C@@H](O)[C@H]2O)[C@@H](O)[C@@H](O)[C@H]1Cl"
 
 # ChemTastesDB id 0526, "Acesulfame K". Its raw "canonical SMILES" column carries the
 # potassium counter-ion as a separate fragment; found by loading the raw spreadsheet
@@ -161,3 +172,60 @@ def test_unparseable_input_raises_before_any_model_runs():
 
     with pytest.raises(ValueError, match="could not parse"):
         predictor.predict("this is not chemistry")
+
+
+def test_canonical_smiles_drops_stereochemistry():
+    # ChemTastesDB has no stereochemistry anywhere (0 of 2289 entries contain `@`, `/`
+    # or `\`), so a stereo-annotated paste has to be flattened before it can be
+    # compared to a training key or handed to a model.
+    assert inference.canonical_smiles(SUCRALOSE_STEREO) == SUCRALOSE
+    assert inference.canonical_smiles("C[C@H](N)C(=O)O") == inference.canonical_smiles("CC(N)C(=O)O")
+    assert inference.canonical_smiles("C/C=C/C") == inference.canonical_smiles("CC=CC")
+
+
+def test_canonical_smiles_leaves_a_stereo_free_molecule_untouched():
+    # The flattening step must be a no-op for input that carries no stereo tags, or it
+    # would be changing molecules it has no business changing: for caffeine the result
+    # is plain RDKit canonicalisation and nothing more, and acesulfame K still
+    # canonicalises to the same desalted string as before.
+    assert inference.canonical_smiles(CAFFEINE) == Chem.MolToSmiles(Chem.MolFromSmiles(CAFFEINE))
+    assert inference.canonical_smiles(ACESULFAME_K_SALT) == ACESULFAME_K_DESALTED
+
+
+@requires_artefacts
+def test_a_stereo_spelling_of_a_training_molecule_is_reported_as_such():
+    # The warning must not depend on stereo annotation: sucralose is in the training
+    # fold under the flat spelling, and a user pasting an isomeric SMILES of the same
+    # molecule is looking at exactly the structure both models were trained on.
+    predictor = inference.TastePredictor.load()
+
+    flat = predictor.training_molecule_name(SUCRALOSE)
+    stereo = predictor.training_molecule_name(SUCRALOSE_STEREO)
+
+    assert flat is not None
+    assert stereo == flat
+
+
+@requires_artefacts
+def test_a_non_stereo_molecule_is_unaffected_by_the_flattening():
+    # The counterpart: a molecule with no stereo tags is looked up exactly as before,
+    # both when it is in the training fold and when it is not.
+    predictor = inference.TastePredictor.load()
+
+    assert predictor.training_molecule_name(ACESULFAME_K_SALT) is not None
+    assert predictor.training_molecule_name(CAFFEINE) is None
+
+
+@requires_artefacts
+def test_stereo_annotation_does_not_change_either_model_s_answer():
+    # Both models are given the flattened structure, so the two spellings are the same
+    # molecule as far as they are concerned. If this ever fails, a stereo tag is
+    # reaching a featurizer — AttentiveFP's chirality node feature would then sit on a
+    # code no training molecule ever had.
+    predictor = inference.TastePredictor.load()
+
+    flat = predictor.predict(SUCRALOSE)
+    stereo = predictor.predict(SUCRALOSE_STEREO)
+
+    for a, b in zip(flat, stereo):
+        assert a.probabilities == b.probabilities
