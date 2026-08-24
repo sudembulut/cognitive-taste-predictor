@@ -279,6 +279,7 @@ import torch
 
 from ctp.config import MODELS_DIR, SEED, TASTE_CLASSES
 from ctp.models.gnn import build_model
+from ctp.openmp import single_threaded
 
 CLASSIC_CHECKPOINT = "classic_maccs_rf.joblib"
 GNN_CHECKPOINT = "gnn_attentivefp.pt"
@@ -383,15 +384,21 @@ def load_gnn(models_dir: Path = MODELS_DIR):
     _check_class_order(metadata["classes"], path)
 
     config = metadata["config"]
-    model = build_model(
-        metadata["node_dim"],
-        metadata["edge_dim"],
-        hidden_channels=config["hidden_channels"],
-        num_layers=config["num_layers"],
-        num_timesteps=config["num_timesteps"],
-        dropout=config["dropout"],
-    )
-    model.load_state_dict(payload["state_dict"])
+    # `load_state_dict` is a separately reproduced crash site under this project's
+    # OpenMP hazard — see `ctp.openmp.single_threaded`'s docstring. It is not covered
+    # by the forward-pass size landmarks recorded there, because it is a tensor-copy
+    # crash rather than a kernel dispatch. `gnn.fit` guards its own load for the same
+    # reason; this is the same call in a different module.
+    with single_threaded():
+        model = build_model(
+            metadata["node_dim"],
+            metadata["edge_dim"],
+            hidden_channels=config["hidden_channels"],
+            num_layers=config["num_layers"],
+            num_timesteps=config["num_timesteps"],
+            dropout=config["dropout"],
+        )
+        model.load_state_dict(payload["state_dict"])
     # Eval mode is not cosmetic here: AttentiveFP has dropout, and a demo that
     # returned a different answer each time the user pressed the button would be
     # indistinguishable from a bug.
