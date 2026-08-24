@@ -12,6 +12,7 @@ This module is a view. Every prediction, featurization and file path lives in
 
 from __future__ import annotations
 
+import logging
 import pandas as pd
 import streamlit as st
 from rdkit import Chem
@@ -81,6 +82,7 @@ def main() -> None:
         known_as = predictor.training_molecule_name(canonical)
         predictions = predictor.predict(canonical)
     except Exception:
+        logging.exception("Failed to featurize or predict on structure: %s", canonical)
         st.error(
             "RDKit can read that structure, but these models cannot turn it into "
             "features. Both representations — a 167-bit structural key and an "
