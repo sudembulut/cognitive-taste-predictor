@@ -152,6 +152,42 @@ def run_seed(folds: dict[str, list], vocab: GraphVocabulary, config: dict, seed:
     return payload
 
 
+def _checkpoint_demo_model(folds: dict[str, list], vocab: GraphVocabulary, config: dict) -> None:
+    """Fit AttentiveFP on the demo split's training fold and save it.
+
+    Fit once under the fixed SEED rather than swept over SEEDS: the demo serves a
+    single checkpoint, not a distribution of them, so there is nothing to average.
+    """
+    demo_model = build_model(
+        vocab.node_width(),
+        vocab.edge_width(),
+        hidden_channels=config["hidden_channels"],
+        num_layers=config["num_layers"],
+        num_timesteps=config["num_timesteps"],
+        dropout=config["dropout"],
+        seed=SEED,
+    )
+    fit(
+        demo_model,
+        DataLoader(folds["train"], batch_size=BATCH_SIZE, shuffle=True,
+                   generator=torch.Generator().manual_seed(SEED)),
+        DataLoader(folds["val"], batch_size=BATCH_SIZE, shuffle=False),
+        class_weights(folds["train"]),
+        max_epochs=MAX_EPOCHS,
+        patience=PATIENCE,
+        lr=config["lr"],
+        seed=SEED,
+    )
+    checkpoint = save_gnn(
+        demo_model,
+        config=config,
+        node_dim=vocab.node_width(),
+        edge_dim=vocab.edge_width(),
+        n_train=len(folds["train"]),
+    )
+    print(f"  checkpointed AttentiveFP on {len(folds['train'])} training molecules -> {checkpoint}")
+
+
 def main() -> None:
     set_seed()
     vocab = GraphVocabulary.load(PROCESSED_DIR / VOCABULARY_FILENAME)
@@ -183,34 +219,7 @@ def main() -> None:
         print(f"  wrote {path}")
 
         if split_name == DEMO_SPLIT:
-            demo_model = build_model(
-                vocab.node_width(),
-                vocab.edge_width(),
-                hidden_channels=config["hidden_channels"],
-                num_layers=config["num_layers"],
-                num_timesteps=config["num_timesteps"],
-                dropout=config["dropout"],
-                seed=SEED,
-            )
-            fit(
-                demo_model,
-                DataLoader(folds["train"], batch_size=BATCH_SIZE, shuffle=True,
-                           generator=torch.Generator().manual_seed(SEED)),
-                DataLoader(folds["val"], batch_size=BATCH_SIZE, shuffle=False),
-                class_weights(folds["train"]),
-                max_epochs=MAX_EPOCHS,
-                patience=PATIENCE,
-                lr=config["lr"],
-                seed=SEED,
-            )
-            checkpoint = save_gnn(
-                demo_model,
-                config=config,
-                node_dim=vocab.node_width(),
-                edge_dim=vocab.edge_width(),
-                n_train=len(folds["train"]),
-            )
-            print(f"  checkpointed AttentiveFP on {len(folds['train'])} training molecules -> {checkpoint}")
+            _checkpoint_demo_model(folds, vocab, config)
 
 
 if __name__ == "__main__":
