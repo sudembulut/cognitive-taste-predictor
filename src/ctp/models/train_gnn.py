@@ -24,9 +24,13 @@ from ctp.evaluation.metrics import classification_metrics, save_metrics
 from ctp.features.graphs import VOCABULARY_FILENAME, GraphVocabulary, build_dataset
 from ctp.models.classic import decode_labels
 from ctp.models.gnn import build_model, class_weights, fit, predict
+from ctp.persistence import save_gnn
 from ctp.splits import load_split, split_frame
 
 SPLIT_NAMES = ("random", "scaffold")
+
+# The split whose trained weights the demo serves.
+DEMO_SPLIT = "random"
 
 # Deliberately small. The point is to exercise validation-based selection honestly,
 # not to squeeze the last hundredth out of macro-F1 — and a large grid searched on
@@ -177,6 +181,36 @@ def main() -> None:
         }
         path = save_metrics(f"gnn_{split_name}", payload)
         print(f"  wrote {path}")
+
+        if split_name == DEMO_SPLIT:
+            demo_model = build_model(
+                vocab.node_width(),
+                vocab.edge_width(),
+                hidden_channels=config["hidden_channels"],
+                num_layers=config["num_layers"],
+                num_timesteps=config["num_timesteps"],
+                dropout=config["dropout"],
+                seed=SEED,
+            )
+            fit(
+                demo_model,
+                DataLoader(folds["train"], batch_size=BATCH_SIZE, shuffle=True,
+                           generator=torch.Generator().manual_seed(SEED)),
+                DataLoader(folds["val"], batch_size=BATCH_SIZE, shuffle=False),
+                class_weights(folds["train"]),
+                max_epochs=MAX_EPOCHS,
+                patience=PATIENCE,
+                lr=config["lr"],
+                seed=SEED,
+            )
+            checkpoint = save_gnn(
+                demo_model,
+                config=config,
+                node_dim=vocab.node_width(),
+                edge_dim=vocab.edge_width(),
+                n_train=len(folds["train"]),
+            )
+            print(f"  checkpointed AttentiveFP on {len(folds['train'])} training molecules -> {checkpoint}")
 
 
 if __name__ == "__main__":
