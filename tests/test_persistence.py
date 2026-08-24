@@ -8,10 +8,12 @@ from ctp.models.classic import build_pipeline
 from ctp.models.gnn import build_model
 
 
-def _fitted_pipeline():
+def _fitted_pipeline(n_classes: int = len(TASTE_CLASSES)):
+    # `n_classes` below five simulates a training fold in which some taste never
+    # appeared — the case a checkpoint's stored class list has to be able to report.
     rng = np.random.default_rng(0)
     X = rng.integers(0, 2, size=(40, 167))
-    y = np.array([index % len(TASTE_CLASSES) for index in range(40)])
+    y = np.array([index % n_classes for index in range(40)])
     pipeline = build_pipeline("rf", "maccs")
     pipeline.fit(X, y)
     return pipeline
@@ -115,3 +117,28 @@ def test_a_gnn_checkpoint_with_a_foreign_class_order_is_rejected(tmp_path):
 
     with pytest.raises(ValueError, match="class order"):
         persistence.load_gnn(models_dir=tmp_path)
+
+
+def test_a_classic_checkpoint_records_the_classes_the_estimator_actually_learned(tmp_path):
+    # The stored class list must describe this pipeline's probability columns, not
+    # restate TASTE_CLASSES. A fold missing `umami` produces four columns, and saying
+    # so is the only way the loader can tell.
+    pipeline = _fitted_pipeline(n_classes=len(TASTE_CLASSES) - 1)
+
+    persistence.save_classic(pipeline, feature_kind="maccs", n_train=40, models_dir=tmp_path)
+
+    import joblib
+    payload = joblib.load(tmp_path / persistence.CLASSIC_CHECKPOINT)
+    assert payload["metadata"]["classes"] == list(TASTE_CLASSES)[:-1]
+
+
+def test_a_checkpoint_fitted_without_one_of_the_classes_is_refused(tmp_path):
+    # `inference._as_prediction` zips TASTE_CLASSES against predict_proba's columns
+    # positionally, so a pipeline that never saw `umami` would have its four columns
+    # read as the first four tastes and silently drop the fifth. Refuse it on load
+    # rather than serve four right-looking numbers and one missing taste.
+    pipeline = _fitted_pipeline(n_classes=len(TASTE_CLASSES) - 1)
+    persistence.save_classic(pipeline, feature_kind="maccs", n_train=40, models_dir=tmp_path)
+
+    with pytest.raises(ValueError, match="class order"):
+        persistence.load_classic(models_dir=tmp_path)

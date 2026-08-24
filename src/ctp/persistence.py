@@ -50,6 +50,25 @@ def _check_class_order(classes: list[str], path: Path) -> None:
         )
 
 
+def _fitted_classes(pipeline) -> list[str]:
+    """The taste names this pipeline's probability columns actually mean, in order.
+
+    `predict_proba` returns one column per entry of the estimator's `classes_`, which
+    are the integer codes into `TASTE_CLASSES` that `encode_labels` produced — and only
+    the ones that appeared in the fold it was fitted on. Reading them off the fitted
+    estimator, rather than writing `TASTE_CLASSES` down again, is what gives
+    `_check_class_order` something real to check: a checkpoint fitted on a fold missing
+    a class has fewer columns than the five the demo reads positionally, and would
+    silently misname every taste after the gap. `train_classic._fit_and_score` already
+    refuses to assume this at evaluation time; the checkpoint should not be the one
+    place it is trusted blind.
+
+    A `Pipeline` forwards `classes_` to its final step, so this works for both the
+    plain and the resampling pipeline `ctp.models.classic.build_pipeline` returns.
+    """
+    return [TASTE_CLASSES[int(code)] for code in pipeline.classes_]
+
+
 def save_classic(pipeline, feature_kind: str, n_train: int, models_dir: Path = MODELS_DIR) -> Path:
     """Pickle a fitted classical pipeline together with its provenance."""
     models_dir.mkdir(parents=True, exist_ok=True)
@@ -60,7 +79,7 @@ def save_classic(pipeline, feature_kind: str, n_train: int, models_dir: Path = M
             "metadata": {
                 "feature_kind": feature_kind,
                 "n_train": int(n_train),
-                "classes": list(TASTE_CLASSES),
+                "classes": _fitted_classes(pipeline),
                 "seed": SEED,
             },
         },
@@ -105,6 +124,12 @@ def save_gnn(
                 "node_dim": int(node_dim),
                 "edge_dim": int(edge_dim),
                 "n_train": int(n_train),
+                # Unlike the classical pipeline there is nothing to read back off the
+                # model here, and nothing to read back is the point: the output layer
+                # is built with `out_channels=len(TASTE_CLASSES)` and trained against
+                # `encode_labels` codes, so column j means `TASTE_CLASSES[j]` by
+                # construction whatever classes the fold happened to contain. A fold
+                # missing a class produces a dead column, not a shifted one.
                 "classes": list(TASTE_CLASSES),
                 "seed": SEED,
             },
