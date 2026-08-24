@@ -97,3 +97,21 @@ def test_a_checkpoint_with_a_foreign_class_order_is_rejected(tmp_path):
 
     with pytest.raises(ValueError, match="class order"):
         persistence.load_classic(models_dir=tmp_path)
+
+
+def test_a_gnn_checkpoint_with_a_foreign_class_order_is_rejected(tmp_path):
+    # Same hazard as the classic checkpoint, but for the graph loader: if
+    # TASTE_CLASSES were ever reordered, an old checkpoint's column 0 would
+    # silently mean something else. Better to refuse to load it.
+    model = build_model(node_dim=41, edge_dim=10, hidden_channels=32)
+    model.eval()
+    config = {"hidden_channels": 32, "num_layers": 2, "num_timesteps": 2, "dropout": 0.2, "lr": 1e-3}
+    persistence.save_gnn(model, config=config, node_dim=41, edge_dim=10, n_train=40, models_dir=tmp_path)
+
+    path = tmp_path / persistence.GNN_CHECKPOINT
+    payload = torch.load(path, map_location="cpu", weights_only=False)
+    payload["metadata"]["classes"] = ["umami", "sweet", "sour", "tasteless", "bitter"]
+    torch.save(payload, path)
+
+    with pytest.raises(ValueError, match="class order"):
+        persistence.load_gnn(models_dir=tmp_path)
