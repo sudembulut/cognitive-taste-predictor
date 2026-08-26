@@ -24,10 +24,19 @@ from ctp.config import (
     set_seed,
 )
 from ctp.evaluation.metrics import classification_metrics, save_metrics
+from ctp.features.fingerprints import featurize
 from ctp.models.classic import FEATURE_KINDS, MODELS, build_pipeline, load_features
-from ctp.splits import load_split
+from ctp.persistence import save_classic
+from ctp.splits import load_split, split_frame
 
 SPLIT_NAMES = ("random", "scaffold")
+
+# The combination the demo serves. maccs+rf is Plan 1's best classical result
+# (macro-F1 0.679, random test fold), and MACCS is the only fingerprint fast enough
+# to featurize inside a web request — Mordred takes seconds per molecule.
+DEMO_MODEL = "rf"
+DEMO_FEATURE_KIND = "maccs"
+DEMO_SPLIT = "random"
 
 
 def _fit_and_score(
@@ -87,6 +96,26 @@ def _fit_and_score(
     )
 
 
+def _checkpoint_demo_model(tastants: pd.DataFrame, label_of: dict[str, str]) -> None:
+    """Fit the demo's classical model on the training fold and save it.
+
+    Deliberately the training fold, not the whole dataset: a model fitted on all
+    2289 molecules would recognise anything the user pastes from the data, and the
+    demo would be showing memorisation while implying generalisation.
+    """
+    split = load_split(SPLITS_DIR / f"{DEMO_SPLIT}.json")
+    train = split_frame(tastants, split, "train")
+
+    features = featurize(train["smiles_canonical"].tolist(), kind=DEMO_FEATURE_KIND)
+    labels = encode_labels(train["taste"].astype(str).tolist())
+
+    pipeline = build_pipeline(DEMO_MODEL, DEMO_FEATURE_KIND)
+    pipeline.fit(features, labels)
+
+    path = save_classic(pipeline, feature_kind=DEMO_FEATURE_KIND, n_train=len(train))
+    print(f"  checkpointed {DEMO_FEATURE_KIND}+{DEMO_MODEL} on {len(train)} training molecules -> {path}")
+
+
 def main() -> None:
     set_seed()
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -114,6 +143,8 @@ def main() -> None:
 
         path = save_metrics(f"classic_{split_name}", runs)
         print(f"\nwrote {path}\n")
+
+    _checkpoint_demo_model(tastants, label_of)
 
     compare_resampling(tastants, label_of)
 

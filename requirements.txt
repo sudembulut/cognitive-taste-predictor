@@ -17,6 +17,12 @@ mordredcommunity==2.0.7
 torch==2.13.0
 torch_geometric==2.8.0.post1
 
+# E-tongue time series as images (method 3)
+# torchvision 0.28.0 is the build that pairs with torch 2.13.0; installing it does
+# not move the torch pin. pyts provides the Gramian Angular Field encoding.
+pyts==0.13.0
+torchvision==0.28.0
+
 # Machine learning
 scikit-learn==1.9.0
 imbalanced-learn==0.14.2
@@ -33,6 +39,10 @@ matplotlib==3.11.1
 seaborn==0.13.2
 jupyterlab==4.6.3
 tabulate==0.10.0
+
+# Demo application
+# Resolves without moving the torch pin (verified 2026-08-24).
+streamlit==1.62.0
 
 # Testing
 pytest==9.1.1
