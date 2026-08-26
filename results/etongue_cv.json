@@ -1,0 +1,1113 @@
+{
+  "chance_level_macro_f1": 0.14285714285714285,
+  "classes": [
+    "AmaroneValpolicella",
+    "BarberaDAlba2017",
+    "Barolo2014",
+    "PalazzoDellaTorre",
+    "PasseggiandInVigna",
+    "Profasio2014",
+    "Valpolicella2018"
+  ],
+  "comparison": {
+    "ceiling_effect_present": true,
+    "distinguishable": true,
+    "fold_std_by_method": {
+      "gaf_cnn": 0.041029827101977175,
+      "summary_rf": 0.0
+    },
+    "gap_cnn_minus_baseline": -0.04952380952380975,
+    "gap_in_pooled_std": 1.706983627176401,
+    "pooled_fold_std": 0.029012468974719652
+  },
+  "methods": {
+    "gaf_cnn": {
+      "folds": [
+        {
+          "accuracy": 0.9285714285714286,
+          "balanced_accuracy": 0.9285714285714286,
+          "confusion_matrix": [
+            [
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 1,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 0.9238095238095237,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 14,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 0.6666666666666666,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 0.8,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 2,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 2,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        },
+        {
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "confusion_matrix": [
+            [
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 2,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 1.0,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 14,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 1.0,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 2,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 2,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        },
+        {
+          "accuracy": 0.9285714285714286,
+          "balanced_accuracy": 0.9285714285714286,
+          "confusion_matrix": [
+            [
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 3,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 0.9238095238095239,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 14,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 0.6666666666666666,
+            "Valpolicella2018": 0.8
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 2,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 2,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        },
+        {
+          "accuracy": 0.9230769230769231,
+          "balanced_accuracy": 0.9285714285714286,
+          "confusion_matrix": [
+            [
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 4,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 0.9047619047619048,
+          "macro_roc_auc_ovr": 0.974025974025974,
+          "n_test": 13,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 0.6666666666666666,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 0.6666666666666666,
+            "Profasio2014": 1.0,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 2,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 1,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        },
+        {
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "confusion_matrix": [
+            [
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 5,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 1.0,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 13,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 1.0,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 1,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 2,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        }
+      ],
+      "macro_f1_max": 1.0,
+      "macro_f1_mean": 0.9504761904761903,
+      "macro_f1_min": 0.9047619047619048,
+      "macro_f1_std": 0.041029827101977175
+    },
+    "summary_rf": {
+      "folds": [
+        {
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "confusion_matrix": [
+            [
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 1,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 1.0,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 14,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 1.0,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 2,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 2,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        },
+        {
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "confusion_matrix": [
+            [
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 2,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 1.0,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 14,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 1.0,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 2,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 2,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        },
+        {
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "confusion_matrix": [
+            [
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 3,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 1.0,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 14,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 1.0,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 2,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 2,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        },
+        {
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "confusion_matrix": [
+            [
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 4,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 1.0,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 13,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 1.0,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 2,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 1,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        },
+        {
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "confusion_matrix": [
+            [
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ],
+          "fold": 5,
+          "labels": [
+            "AmaroneValpolicella",
+            "BarberaDAlba2017",
+            "Barolo2014",
+            "PalazzoDellaTorre",
+            "PasseggiandInVigna",
+            "Profasio2014",
+            "Valpolicella2018"
+          ],
+          "macro_f1": 1.0,
+          "macro_roc_auc_ovr": 1.0,
+          "n_test": 13,
+          "per_class_f1": {
+            "AmaroneValpolicella": 1.0,
+            "BarberaDAlba2017": 1.0,
+            "Barolo2014": 1.0,
+            "PalazzoDellaTorre": 1.0,
+            "PasseggiandInVigna": 1.0,
+            "Profasio2014": 1.0,
+            "Valpolicella2018": 1.0
+          },
+          "per_class_support": {
+            "AmaroneValpolicella": 1,
+            "BarberaDAlba2017": 2,
+            "Barolo2014": 2,
+            "PalazzoDellaTorre": 2,
+            "PasseggiandInVigna": 2,
+            "Profasio2014": 2,
+            "Valpolicella2018": 2
+          }
+        }
+      ],
+      "macro_f1_max": 1.0,
+      "macro_f1_mean": 1.0,
+      "macro_f1_min": 1.0,
+      "macro_f1_std": 0.0
+    }
+  },
+  "n_folds": 5,
+  "n_samples": 68,
+  "sample_ids": [
+    "AmaroneValpolicella_10",
+    "AmaroneValpolicella_11",
+    "AmaroneValpolicella_3",
+    "AmaroneValpolicella_4",
+    "AmaroneValpolicella_5",
+    "AmaroneValpolicella_6",
+    "AmaroneValpolicella_7",
+    "AmaroneValpolicella_8",
+    "AmaroneValpolicella_9",
+    "BarberaDAlba2017_10",
+    "BarberaDAlba2017_11",
+    "BarberaDAlba2017_2",
+    "BarberaDAlba2017_3",
+    "BarberaDAlba2017_4",
+    "BarberaDAlba2017_5",
+    "BarberaDAlba2017_6",
+    "BarberaDAlba2017_7",
+    "BarberaDAlba2017_8",
+    "BarberaDAlba2017_9",
+    "Barolo2014_10",
+    "Barolo2014_11",
+    "Barolo2014_3",
+    "Barolo2014_4",
+    "Barolo2014_5",
+    "Barolo2014_6",
+    "Barolo2014_7",
+    "Barolo2014_8",
+    "Barolo2014_9",
+    "PalazzoDellaTorre_10",
+    "PalazzoDellaTorre_11",
+    "PalazzoDellaTorre_2",
+    "PalazzoDellaTorre_3",
+    "PalazzoDellaTorre_4",
+    "PalazzoDellaTorre_5",
+    "PalazzoDellaTorre_6",
+    "PalazzoDellaTorre_7",
+    "PalazzoDellaTorre_8",
+    "PalazzoDellaTorre_9",
+    "PasseggiandInVigna_10",
+    "PasseggiandInVigna_11",
+    "PasseggiandInVigna_2",
+    "PasseggiandInVigna_3",
+    "PasseggiandInVigna_4",
+    "PasseggiandInVigna_5",
+    "PasseggiandInVigna_6",
+    "PasseggiandInVigna_7",
+    "PasseggiandInVigna_8",
+    "PasseggiandInVigna_9",
+    "Profasio2014_10",
+    "Profasio2014_11",
+    "Profasio2014_2",
+    "Profasio2014_3",
+    "Profasio2014_4",
+    "Profasio2014_5",
+    "Profasio2014_6",
+    "Profasio2014_7",
+    "Profasio2014_8",
+    "Profasio2014_9",
+    "Valpolicella2018_10",
+    "Valpolicella2018_11",
+    "Valpolicella2018_2",
+    "Valpolicella2018_3",
+    "Valpolicella2018_4",
+    "Valpolicella2018_5",
+    "Valpolicella2018_6",
+    "Valpolicella2018_7",
+    "Valpolicella2018_8",
+    "Valpolicella2018_9"
+  ]
+}
