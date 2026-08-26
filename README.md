@@ -165,12 +165,28 @@ forward/backward pass, an optimizer step, or similarly sized tensor work, wrap i
 `with single_threaded():` too — see that function's docstring for the measured
 crash landmarks and the reasoning.
 
+## Demo
+
+```bash
+make checkpoints   # fits and saves both models on the training fold
+make app           # opens the Streamlit page
+```
+
+Paste a SMILES string and both models answer side by side: `maccs + random forest`
+(the project's best classical result) and `AttentiveFP` (the graph network). They
+agree on the obvious cases and disagree on about 17% of held-out molecules, which is
+the part worth looking at — the presets include one molecule each way.
+
+Checkpoints live in `models/` and are gitignored. If they are missing the page says
+which `make` target creates them rather than failing.
+
 ## Layout
 
 - `notebooks/` — the narrative, run in numbered order:
   `01` data and EDA, `02` featurization, `03` classical models and SHAP,
   `04` AttentiveFP on graphs, `05` electronic tongue (GAF + CNN), `06` method 1
   versus method 2
+- `app/streamlit_app.py` — the demo page: paste a molecule, see both models' answers
 - `src/ctp/` — every reusable piece of logic, imported by the notebooks
 - `data/splits/` — committed train/val/test assignments, so results reproduce exactly
 - `results/` — metrics as JSON; the tables above are generated from these files

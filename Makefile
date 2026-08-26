@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: setup data clean-data splits features graphs train train-gnn validate etongue test lab
+.PHONY: setup data clean-data splits features graphs train train-gnn validate etongue test lab checkpoints app
 
 setup:
 	$(PIP) install --upgrade pip
@@ -32,6 +32,13 @@ train-gnn:
 
 etongue:
 	$(PY) -m ctp.models.train_etongue
+
+checkpoints:
+	$(PY) -m ctp.models.train_classic
+	$(PY) -m ctp.models.train_gnn
+
+app:
+	.venv/bin/streamlit run app/streamlit_app.py
 
 validate:
 	$(PY) -m ctp.models.validate_external
