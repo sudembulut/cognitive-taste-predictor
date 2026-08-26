@@ -3,10 +3,46 @@
 Predicting the taste of a molecule from its chemical structure, and of a liquid
 sample from electronic-tongue sensor signals.
 
-This repository works through three machine learning modalities on the same
-problem domain: classical models on molecular fingerprints and descriptors, graph
-neural networks on molecular graphs, and computer vision on time-series sensor
-data encoded as images.
+Three machine learning modalities on one problem domain: classical models on
+molecular fingerprints and descriptors, a graph neural network on molecular
+graphs, and computer vision on time-series sensor data encoded as images. Each
+is measured against a baseline it could lose to — and two of them did.
+
+## Headline results
+
+| Modality | Method | Macro-F1 | Beat its baseline? |
+|---|---|---:|---|
+| Molecules | MACCS fingerprint + Random Forest | **0.679** | — *(is the baseline)* |
+| Molecules | AttentiveFP graph neural network | 0.636 ± 0.007 | **No** — loses on all 5 classes, both splits |
+| E-tongue | 75 summary statistics + Random Forest | **1.000** | — *(is the baseline)* |
+| E-tongue | Gramian Angular Field + ImageNet ResNet18 | 0.950 ± 0.041 | **No** — gap is 1.71× the fold spread |
+
+Both deep-learning approaches lost to simpler alternatives. At 2289 molecules
+and 68 wine samples that is the expected outcome, and reporting it plainly was
+worth more than engineering the opposite. Each negative result is quantified
+against noise, not asserted:
+
+- The graph network's shortfall exceeds its own seed-to-seed spread by 5.8× on
+  the random split and 2.6× on the scaffold split — not a coin flip.
+- On the e-tongue task, **a single sensor channel** with five summary statistics
+  reaches 0.939, statistically tied with the entire CNN pipeline.
+
+Three findings that survived deliberate attempts to break them:
+
+- **The two molecular datasets are not independent.** 747 of 2080 BitterSweet
+  molecules (35.9%) were already in our training folds once re-canonicalised
+  through the same pipeline — raw string matching had shown only 1–16%. Treating
+  BitterSweet as external validation without this check reports training
+  performance as generalisation.
+- **"Bitter molecules are heavier" is not supported here.** Three independent
+  lines of evidence disagree with it: a Mann-Whitney test (p=0.059, n.s.),
+  descriptor distributions, and SHAP rankings where molecular weight sits around
+  1110th of 1441 features. Hydrophobicity separates the classes strongly; mass
+  does not.
+- **No model in this project can distinguish enantiomers.** ChemTastesDB carries
+  zero stereochemistry — 0 of 2944 SMILES contain `@`, `/` or `\` — so the
+  representation cannot express a difference the taste receptor plainly makes.
+  This is a ceiling on every number above, stated wherever those numbers appear.
 
 ## Task
 
@@ -190,3 +226,61 @@ which `make` target creates them rather than failing.
 - `src/ctp/` — every reusable piece of logic, imported by the notebooks
 - `data/splits/` — committed train/val/test assignments, so results reproduce exactly
 - `results/` — metrics as JSON; the tables above are generated from these files
+
+## How this project was built
+
+Every result here had to survive an attempt to disprove it. That constraint
+shaped the code as much as the models did.
+
+**Every method is measured against a baseline it could lose to.** The e-tongue
+CNN's baseline — five summary statistics per channel — is not decoration; it
+scored a perfect macro-F1 and the CNN never beat it. The comparison is reported
+as it came out.
+
+**Differences are stated in units of noise.** A stochastic method is reported as
+a mean with a spread across seeds or folds, and any gap against a competitor is
+expressed as a multiple of that spread. A difference smaller than the spread is
+reported as no difference.
+
+**A perfect score is treated as a claim requiring evidence.** When the e-tongue
+baseline scored 1.000 on every fold, `notebooks/05` runs a feature-ablation
+ladder — searching all 15 channels, and using a second classifier whose
+inductive bias differs from the one under audit — to test whether the task is
+trivially separable. It is not, but the ladder also revealed that a single
+channel nearly matches the full pipeline, which changed what the notebook
+claims.
+
+**Ceiling effects are flagged, not quietly exploited.** A method scoring 1.000
+cannot fluctuate upward, so its zero spread is an artefact rather than a
+measured noise floor. `results/etongue_cv.json` carries a computed flag for
+this, and the notebook states it next to the ratio it would otherwise inflate.
+
+**Prose is checked against measurement, not the other way round.** Several
+claims written into notebooks were contradicted by the cells above them and were
+rewritten — including one asserting that attention concentrates on heteroatoms
+(measured: 47 of 344 molecules have essentially uniform attention), and one
+asserting the graph model wins a particular class (it wins none).
+
+**Reproducibility is enforced, not hoped for.** Split assignments are committed,
+metrics are written to `results/*.json` and the README tables are generated from
+those files rather than typed. Re-running `make etongue` reproduces its results
+file byte-for-byte.
+
+165 tests cover the pipeline, including a leakage regression test that reads the
+committed splits and asserts the canonical-SMILES sets are pairwise disjoint,
+and subprocess tripwire tests that fail loudly if a platform-specific crash
+guard is ever removed.
+
+## Limitations
+
+- **2289 molecules is a small dataset** for the claims deep learning usually
+  makes. The negative results here should be read as "not at this scale," not as
+  "graph networks do not work."
+- **The e-tongue result is 68 samples across 7 wines**, almost certainly one
+  measurement session per variety. It demonstrates these wines are separable
+  *by this instrument, on this day* — not that the model would identify a new
+  bottle months later on a different sensor array.
+- **No stereochemistry**, as above. This is the hardest ceiling in the project.
+- **`sour` has 37 molecules.** Macro-F1 weights it equally with `bitter`'s 1095,
+  so per-class F1 with support is reported wherever a single number would hide
+  that.
