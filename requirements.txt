@@ -1,0 +1,38 @@
+# Core scientific stack
+numpy==2.5.2
+pandas==3.0.5
+scipy==1.18.0
+pyarrow==25.0.1
+openpyxl==3.1.5
+
+# Cheminformatics
+rdkit==2026.3.5
+mordredcommunity==2.0.7
+
+# Graph neural networks
+# Note: torch bundles its own libomp.dylib (in torch/lib/). In any process
+# that also loads xgboost, xgboost must be imported first — otherwise two
+# OpenMP runtimes get loaded and the process segfaults. See conftest.py at
+# the repo root, which enforces this import order for the test suite.
+torch==2.13.0
+torch_geometric==2.8.0.post1
+
+# Machine learning
+scikit-learn==1.9.0
+imbalanced-learn==0.14.2
+# macOS: run 'brew install libomp' first — xgboost's compiled extension needs
+# libomp.dylib and will not import without it.
+xgboost==3.4.1
+shap==0.52.0
+
+# Networking
+requests==2.34.2
+
+# Visualisation and notebooks
+matplotlib==3.11.1
+seaborn==0.13.2
+jupyterlab==4.6.3
+tabulate==0.10.0
+
+# Testing
+pytest==9.1.1

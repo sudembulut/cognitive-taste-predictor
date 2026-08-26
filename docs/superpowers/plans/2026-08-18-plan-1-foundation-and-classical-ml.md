@@ -2455,6 +2455,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
+from ctp import splits
 from ctp.config import PROCESSED_DIR, RESULTS_DIR, SPLITS_DIR, TASTE_CLASSES
 
 rows = []
@@ -2484,10 +2485,102 @@ pivot["gap"] = (pivot["random"] - pivot["scaffold"]).round(3)
 pivot.sort_values("gap", ascending=False).round(3)
 ```
 
-Add a markdown cell interpreting the gap: it is the portion of the random-split
-score that comes from having trained on close analogues of the test molecules, and
-the scaffold number is the better estimate of performance on a genuinely new
-scaffold.
+**The gap needs a confound stated before it is interpreted.** The scaffold split is
+not class-stratified — it groups by skeleton, and class prevalence follows wherever
+the skeletons fall. Measured on the committed splits, the scaffold test set carries
+noticeably more `bitter` and noticeably less `tasteless` than the random test set
+does. So part of any random-versus-scaffold difference is a change in class priors,
+not a change in scaffold novelty. Show it rather than assert it:
+
+```python
+tastants = pd.read_parquet(PROCESSED_DIR / "tastants.parquet")
+
+prevalence = {}
+for split_name in ("random", "scaffold"):
+    split = splits.load_split(SPLITS_DIR / f"{split_name}.json")
+    test_fold = splits.split_frame(tastants, split, "test")
+    prevalence[split_name] = test_fold["taste"].value_counts(normalize=True)
+
+prevalence["overall"] = tastants["taste"].value_counts(normalize=True)
+(pd.DataFrame(prevalence)[["overall", "random", "scaffold"]] * 100).round(1)
+```
+
+Then compare the two splits on a metric that is not moved by class priors — per-class
+F1 on a class whose support is large enough to read, alongside the macro number:
+
+```python
+rows = []
+for split_name in ("random", "scaffold"):
+    runs = json.loads((RESULTS_DIR / f"classic_{split_name}.json").read_text())
+    for key, result in runs.items():
+        rows.append({
+            "split": split_name,
+            "run": key,
+            "macro_f1": result["macro_f1"],
+            "bitter_f1": result["per_class_f1"]["bitter"],
+            "sweet_f1": result["per_class_f1"]["sweet"],
+            "bitter_support": result["per_class_support"]["bitter"],
+            "sweet_support": result["per_class_support"]["sweet"],
+        })
+pd.DataFrame(rows).pivot_table(
+    index="run", columns="split", values=["macro_f1", "bitter_f1", "sweet_f1"]
+).round(3)
+```
+
+**What the numbers actually showed, confirmed twice.** The gap came out *negative* —
+scaffold macro-F1 was **higher** than random in 8 of 9 combinations, the opposite of
+what a scaffold split is supposed to do. That is not a bug and it does not mean the
+scaffold split failed. It is an artefact of macro-averaging, and the notebook must
+explain the mechanism rather than report an unexplained anomaly:
+
+`sour` has 37 molecules in total. Under random stratification its test fold gets 6;
+under scaffold grouping it gets 10, because sour spans few distinct skeletons and
+whole scaffold clusters land in one fold together. Its per-class F1 runs 0.15–0.40 on
+random and 0.36–0.74 on scaffold. Macro-F1 weights all five classes equally, so a
+class with 6 test molecules carries the same 20% of the score as one with 344 — and
+sour's swing alone moves macro-F1 by roughly 0.06.
+
+Recompute macro-F1 over the four classes excluding `sour` and the expected direction
+returns: random is higher in 7 of 9 combinations. Show that explicitly:
+
+```python
+def macro_without(result, dropped):
+    scores = [v for k, v in result["per_class_f1"].items() if k != dropped and v is not None]
+    return sum(scores) / len(scores)
+
+rows = []
+for split_name in ("random", "scaffold"):
+    runs = json.loads((RESULTS_DIR / f"classic_{split_name}.json").read_text())
+    for key, result in runs.items():
+        rows.append({
+            "split": split_name,
+            "run": key,
+            "macro_f1": result["macro_f1"],
+            "macro_f1_no_sour": macro_without(result, "sour"),
+            "sour_f1": result["per_class_f1"]["sour"],
+            "sour_support": result["per_class_support"]["sour"],
+        })
+
+comparison = pd.DataFrame(rows).pivot_table(
+    index="run", columns="split",
+    values=["macro_f1", "macro_f1_no_sour", "sour_f1", "sour_support"],
+)
+comparison.round(3)
+```
+
+Add a markdown cell that states this plainly: the headline gap is dominated by a
+low-support class that does not stratify under scaffold grouping, the four-class
+comparison recovers the expected direction, and therefore the scaffold split is
+**not** easier — its macro-F1 is inflated by a better-estimated minority class.
+
+State the residual honestly too: even with `sour` removed, two combinations
+(`maccs__xgb` and `morgan__rf`) still favour scaffold by about 0.03. `tasteless` and
+`umami` support also shift between the splits, so a small unexplained remainder
+survives. Say that it survives rather than rounding the story off.
+
+The conclusion to draw for the rest of the project: with a class this small, macro-F1
+is not a safe headline for cross-split comparison. Report per-class F1 with support
+alongside it, always.
 
 - [ ] **Step 3: Show why accuracy would have misled**
 
@@ -3074,7 +3167,13 @@ git commit -m "feat: overlap-aware external validation against BitterSweet"
 - [ ] Notebooks 01, 02, and 03 each run clean from a restarted kernel
 - [ ] README results table is generated from the JSON, not typed by hand
 - [ ] The cleaning report accounts for all 2947 input rows
-- [ ] Scaffold-split scores are reported alongside random-split scores, with the gap stated
+- [ ] Scaffold-split scores are reported alongside random-split scores, with the
+      observed inversion explained rather than flagged: scaffold macro-F1 came out
+      HIGHER in 8/9 combinations because `sour` (n=37) gets 10 test molecules under
+      scaffold grouping versus 6 under random stratification, and macro-F1 weights it
+      equally with classes 50x its size. The four-class comparison excluding `sour`
+      recovers the expected direction (random higher in 7/9), and the ~0.03 residual
+      on two combinations is reported as unexplained rather than smoothed over
 - [ ] The SMOTE-versus-class-weight comparison is reported, whichever way it comes out
 - [ ] The BitterSweet overlap count is reported, and no external-validation claim is made on overlapping molecules
 - [ ] SHAP (descriptors) and decoded Morgan bits are both interpreted, and agreement or disagreement between them is stated
